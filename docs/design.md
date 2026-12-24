@@ -55,7 +55,7 @@ A memory is written when an incident is closed, and only from what was measured:
 and that the alarms stopped. When a person rejects a repair, the reason is kept too.
 
 A new incident is compared with old ones by its symptoms (alarms and errors, without numbers and ids), with vectors in
-Chroma. Memories that led to a different repair than the one that worked lose rank. The lead is told to check a memory
+Chroma. A memory that misled the team more often than it helped is no longer used. The lead is told to check a memory
 before it uses it, because the same symptom can have another cause.
 
 ## Limits
