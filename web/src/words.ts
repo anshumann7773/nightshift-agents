@@ -47,7 +47,7 @@ export const clock = (seconds: number) =>
 export const number = (value: number) => value.toLocaleString("en-US");
 
 /** The state of the incident in one short sentence, and what is going on in another. */
-export function headline(events: Event[], sample: Sample | undefined, waiting: boolean): [string, string] {
+export function headline(events: Event[], sample: Sample | undefined, waiting: boolean, single: boolean): [string, string] {
   const last = events.at(-1);
   const closed = events.find(event => event.kind === "closed");
   if (closed) {
@@ -68,7 +68,7 @@ export function headline(events: Event[], sample: Sample | undefined, waiting: b
     if (event.kind === "reported") open.delete(event.actor);
   }
   if (open.size) return [title, `${listing([...open].map(name => NAMES[name]))} ${open.size > 1 ? "are" : "is"} looking.`];
-  return [title, "The lead is thinking."];
+  return [title, single ? "The agent is thinking." : "The lead is thinking."];
 }
 
 export const listing = (names: string[]) =>

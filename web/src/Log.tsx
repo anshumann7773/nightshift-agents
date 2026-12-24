@@ -5,6 +5,9 @@ import { clock, NAMES, phrase, wish } from "./words";
 
 const SAID: Record<string, string> = { repaired: "repaired", nothing_broken: "nothing was broken", handed_over: "handed over to a person" };
 
+const LOOKS = new Set(["service_overview", "read_logs", "recent_changes", "show_change", "read_settings",
+  "database_sessions", "run_sql", "redis_overview", "test_banks"]);
+
 function Details({ title, children }: { title: string; children: string }) {
   return <details><summary>{title}</summary><pre>{children}</pre></details>;
 }
@@ -19,12 +22,12 @@ function Body({ event }: { event: Event }) {
           <p>The team remembers {data.memories.length === 1 ? "one similar incident" : `${data.memories.length} similar incidents`}.</p>
           {data.memories.map((memory: { text: string }, index: number) => <p key={index}>{memory.text}</p>)}
         </div>}
-        <Details title="What the lead gets to see">{data.text}</Details>
+        <Details title="What the agents get to see">{data.text}</Details>
       </>;
     case "thought": {
       const calls: Call[] = data.calls;
       const tasks = calls.filter(call => call.name === "delegate");
-      const others = calls.filter(call => call.name !== "delegate");
+      const others = calls.filter(call => call.name !== "delegate" && !LOOKS.has(call.name));  // the log shows looks anyway
       return <>
         {data.text && <p><Rich text={data.text} /></p>}
         {tasks.map((call, index) => <p key={index} className="task">
@@ -56,7 +59,7 @@ function Body({ event }: { event: Event }) {
 }
 
 /** What everybody said and did, newest at the bottom. */
-export function Log({ events, picked }: { events: Event[]; picked: number | null }) {
+export function Log({ events, picked, single }: { events: Event[]; picked: number | null; single: boolean }) {
   const box = useRef<HTMLOListElement>(null);
   const follow = useRef(true);
 
@@ -81,7 +84,7 @@ export function Log({ events, picked }: { events: Event[]; picked: number | null
         const same = shown[index - 1]?.actor === event.actor && event.kind === "looked";
         return <li key={event.number} data-event={event.number} className={`${event.actor} ${event.kind} ${same ? "same" : ""}`}>
           <time>{clock(event.time - start)}</time>
-          <div className="who">{same ? "" : event.actor === "person" ? "You" : NAMES[event.actor]}</div>
+          <div className="who">{same ? "" : event.actor === "person" ? "You" : event.actor === "lead" && single ? "Agent" : NAMES[event.actor]}</div>
           <div className="what"><Body event={event} /></div>
         </li>;
       })}

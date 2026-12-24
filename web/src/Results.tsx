@@ -30,6 +30,12 @@ export function Results({ index }: { index: Index | null }) {
         </tr>)}
       </tbody>
     </table></div>
+    {runs.some(run => !run.solved) && <section className="text failures">
+      <h2>What went wrong</h2>
+      <ul>{runs.filter(run => !run.solved).map(run => <li key={run.id}>
+        <a href={`#/run/${run.id}`}>{faults[run.fault]}</a>
+        <span>{sets.find(set => set.name === run.set)?.title}: {run.why}</span></li>)}</ul>
+    </section>}
   </main>;
 }
 

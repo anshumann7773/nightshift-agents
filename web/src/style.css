@@ -185,3 +185,9 @@ details pre { font: 12.5px/1.55 var(--mono); background: var(--sheet); margin: 6
   .log .what { grid-column: 2; }
   .player .note { margin-left: 0; }
 }
+
+.failures h2 { font-size: 26px; letter-spacing: -0.02em; margin-bottom: 10px; }
+.failures ul { list-style: none; }
+.failures li { padding: 10px 0; border-top: 1px solid var(--line); }
+.failures a { font-weight: 600; color: inherit; }
+.failures span { display: block; font-size: 15px; color: var(--ink-2); }

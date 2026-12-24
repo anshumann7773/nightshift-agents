@@ -31,6 +31,7 @@ export interface View {
   start: number;
   alarm: number;  // all clocks count from here
   end: number;    // the right edge of the chart
+  single: boolean;  // one agent without specialists
   now: number;
   question: Question | null;
 }

@@ -102,8 +102,7 @@ export function Score({ view, onSeek, onPick }: {
   }, []);
 
   const { blocks, marks } = useMemo(() => arrange(view.events), [view.events.length, view.events[0]?.time]);
-  const single = view.events.some(event => event.kind === "looked" && event.actor === "lead");
-  const lanes = ["lead", ...(single ? [] : WORKERS), "rules", "person", "shop"];
+  const lanes = ["lead", ...(view.single ? [] : WORKERS), "rules", "person", "shop"];
   const labels = width < 560 ? 70 : LABELS;
   const map = squeeze(view);
   const from = map(view.start), span = Math.max(1, map(view.end) - from), inner = width - labels - 6;
@@ -150,7 +149,7 @@ export function Score({ view, onSeek, onPick }: {
         {lanes.map(lane => (
           <g key={lane}>
             <line x1={labels} x2={width} y1={y(lane) + LANE / 2} y2={y(lane) + LANE / 2} className="lane" />
-            <text x={0} y={y(lane) + 15} className="lane-name">{lane === "person" ? "You" : NAMES[lane]}</text>
+            <text x={0} y={y(lane) + 15} className="lane-name">{lane === "person" ? "You" : lane === "lead" && view.single ? "Agent" : NAMES[lane]}</text>
           </g>
         ))}
         {blocks.filter(block => lanes.includes(block.lane)).map((block, index) => {

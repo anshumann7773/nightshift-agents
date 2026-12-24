@@ -54,7 +54,7 @@ function Stage({ view, children, onSeek, onPick }: {
   view: View; children?: React.ReactNode; onSeek?: (time: number) => void; onPick: (event: number) => void;
 }) {
   const sample = view.samples.at(-1);
-  const [title, line] = headline(view.events, sample, !!view.question);
+  const [title, line] = headline(view.events, sample, !!view.question, view.single);
   const closed = view.events.some(event => event.kind === "closed");
   return <section className={`stage ${closed || !sample?.alarms.length ? "calm" : "alarm"}`}>
     <div className="wide">
@@ -78,7 +78,7 @@ function LivePage({ faults }: { faults: Record<string, string> }) {
     </Stage>
     <div className="wide columns">
       <section className="story">
-        {live.view.events.length ? <Log events={live.view.events} picked={picked} />
+        {live.view.events.length ? <Log single={live.view.single} events={live.view.events} picked={picked} />
           : <p className="empty">The team writes its log here as soon as an alarm rings.</p>}
       </section>
       <aside>
@@ -98,14 +98,15 @@ function LivePage({ faults }: { faults: Record<string, string> }) {
 }
 
 function Replay({ index, id }: { index: Index | null; id?: string }) {
-  const best = index?.sets[0]?.name;
-  const mine = index?.runs.filter(run => run.set === best && run.round === 1) ?? [];
-  const first = mine.find(run => run.fault === "double_charge" && run.solved) ?? mine.find(run => run.solved) ?? mine[0];
-  const run: Run | undefined = index?.runs.find(other => other.id === id) ?? first;
+  const asked = index?.runs.find(other => other.id === id);
+  const set = index?.sets.find(other => other.name === asked?.set) ?? index?.sets[0];
+  const mine = index?.runs.filter(run => run.set === set?.name && run.round === (asked?.round ?? 1)) ?? [];
+  const run: Run | undefined = asked ?? mine.find(run => run.fault === "double_charge" && run.solved)
+    ?? mine.find(run => run.solved) ?? mine[0];
   const player = useRecording(run?.id ?? null);
   const [picked, setPicked] = useState<number | null>(null);
   const { view } = player;
-  if (!index || !run) return <main className="wide"><p className="empty">There are no recordings yet. Run evaluate.py and then tools/recordings.py.</p></main>;
+  if (!index || !run || !set) return <main className="wide"><p className="empty">There are no recordings yet. Run evaluate.py and then tools/recordings.py.</p></main>;
   return <main>
     {view ? <Stage view={view} onSeek={player.seek} onPick={setPicked}>
       <div className="player">
@@ -114,11 +115,11 @@ function Replay({ index, id }: { index: Index | null; id?: string }) {
         <div role="group" aria-label="Speed">{[1, 8, 30].map(speed =>
           <button key={speed} aria-pressed={player.speed === speed} onClick={() => player.setSpeed(speed)}>{speed}×</button>)}</div>
         <span>{view.now < view.alarm ? "The alarm starts to ring" : `${clock(view.now - view.alarm)} after the alarm`}</span>
-        <span className="note">A recording of a real run with {run.model}, an open model on one GPU.</span>
+        <span className="note">A recording of a real run: {set.about}, with {run.model}, an open model on one GPU.</span>
       </div>
     </Stage> : <section className="stage loading" />}
     <div className="wide columns">
-      <section className="story">{view && <Log key={run.id} events={view.events} picked={picked} />}</section>
+      <section className="story">{view && <Log key={run.id} single={view.single} events={view.events} picked={picked} />}</section>
       <aside>
         {view?.question && <Desk key={view.question.id} question={view.question} recorded onAnswer={player.approve} />}
         {view && <Services sample={view.samples.at(-1)} />}

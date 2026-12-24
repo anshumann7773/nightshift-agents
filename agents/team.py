@@ -105,9 +105,9 @@ class Team:
         if memories:
             hints = "\n".join(f"- {memory['text']}" for memory in memories)
             text += f"\n\nThe team remembers this from similar incidents. Check if it applies before you use it:\n{hints}"
-        await self.store.record(incident["id"], "opened", "system", "opened", alarms=incident["alarms"], text=text,
-                                memories=[{"text": memory["text"], "kind": memory["kind"], "worked": memory["worked"]}
-                                          for memory in memories])
+        known = [{"text": memory["text"], "kind": memory["kind"], "worked": memory["worked"]} for memory in memories]
+        await self.store.record(incident["id"], "opened", "system", "opened", team=state["team"],
+                                alarms=incident["alarms"], text=text, memories=known)
         return {"messages": [{"role": "user", "text": text}], "symptoms": symptoms, "turn": 0, "proposals": 0,
                 "memories": [memory["id"] for memory in memories], "turn_limit": MAX_LEAD_TURNS}
 
