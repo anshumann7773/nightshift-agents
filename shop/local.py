@@ -19,11 +19,12 @@ class LocalShop:
         self.url = f"http://127.0.0.1:{self.port}"
         self.folder = Path(tempfile.mkdtemp(prefix=f"nightshift-{number}-"))
         self.http = httpx.Client(base_url=self.url, timeout=90)
+        self.database = f"{SERVER}/shop_{number}"
         self.redis = subprocess.Popen(
             ["redis-server", "--port", str(self.port + 9), "--save", "", "--dir", str(self.folder)],
             stdout=subprocess.DEVNULL)
         settings = {"SHOP_PORT": str(self.port), "SHOP_FOLDER": str(self.folder),
-                    "SHOP_DATABASE": f"{SERVER}/shop_{number}", "SHOP_REDIS": f"redis://127.0.0.1:{self.port + 9}/0"}
+                    "SHOP_DATABASE": self.database, "SHOP_REDIS": f"redis://127.0.0.1:{self.port + 9}/0"}
         self.controller = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "shop.controller:app", "--port", str(self.port), "--log-level", "warning"],
             env={**os.environ, **settings}, cwd=Path(__file__).parent.parent)

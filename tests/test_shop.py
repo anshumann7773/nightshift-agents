@@ -3,8 +3,10 @@
 import os
 import time
 
+import psycopg
 import pytest
 
+from agents.policy import judge
 from shop.faults import FAULTS
 from shop.local import LocalShop
 
@@ -73,12 +75,21 @@ def test_a_plan_expires_when_the_world_changes(shop):
 
 
 def test_agents_cannot_write_with_sql(shop):
-    for _ in range(40):  # the test before may have restarted payments
-        sessions = shop.post("/tools/database_sessions")["text"].splitlines()
-        if mine := [line for line in sessions if " payments:" in line]:
-            break
-        time.sleep(0.5)
-    pid = mine[0].split()[1]
-    for query in ("delete from payments", "update balances set amount = 0", "select 1; drop table charges",
-                  f"select pg_terminate_backend({pid})", "select set_config('role', 'postgres', false)"):
-        assert shop.post("/tools/run_sql", {"query": query})["text"].startswith("ERROR"), query
+    with psycopg.connect(shop.database) as somebody:
+        for query in ("delete from payments", "update balances set amount = 0", "select 1; drop table charges",
+                      f"select pg_terminate_backend({somebody.info.backend_pid})",
+                      "select set_config('role', 'postgres', false)"):
+            assert shop.post("/tools/run_sql", {"query": query})["text"].startswith("ERROR"), query
+
+
+def test_no_prefix_hides_that_receipts_get_lost(shop):
+    """Redis reads * and ? as wildcards. A plan must not delete the queue of receipts without saying so."""
+    shop.post("/reset")
+    shop.post("/break/broken_receipt")  # the queue is never empty now
+    shop.wait_until(lambda: shop.get("/health")["receipts_waiting"] > 5, 30)
+    for prefix in ("rec?ipts", "r*s", "[r]eceipts", "rec\\eipts", "***"):
+        assert "error" in shop.post("/repairs/delete_cache_keys/preview", {"prefix": prefix}), prefix
+    for prefix in ("receipts", "receipts:*"):
+        plan = shop.post("/repairs/delete_cache_keys/preview", {"prefix": prefix})
+        assert plan["facts"]["loses_receipts"] and "WARNING" in plan["text"]
+        assert judge("delete_cache_keys", plan).decision == "never"

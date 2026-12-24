@@ -6,6 +6,7 @@ the repair has to be approved again.
 """
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Awaitable, Callable
@@ -139,14 +140,14 @@ async def delete_cache_keys(shop, prefix: str) -> Plan:
     prefix = prefix.rstrip("*:")
     if len(prefix) < 3:
         raise BadCall("the prefix needs at least three letters")
-    count = size = 0
-    async for key in shop.redis.scan_iter(f"{prefix}:*", count=2000):
-        count += 1
-        if count <= 50:
-            size += await shop.redis.memory_usage(key) or 0
-    if not count:
+    if not re.fullmatch(r"[\w:.-]+", prefix):  # * ? [ ] \ are wildcards for Redis and would match other keys too
+        raise BadCall("the prefix may only have letters, digits and _ - . :")
+    keys = {key async for key in shop.redis.scan_iter(f"{prefix}:*", count=2000)}  # Redis may name a key twice
+    if not keys:
         raise BadCall(f"no key starts with {prefix}:")
-    receipts = await shop.redis.llen(QUEUE) if "receipts".startswith(prefix) else 0
+    some = list(keys)[:50]
+    size = sum([await shop.redis.memory_usage(key) or 0 for key in some]) / len(some) * len(keys)
+    receipts = sum([await shop.redis.llen(name) for name in (QUEUE, DEAD_LETTERS) if name.encode() in keys])
 
     async def work() -> str:
         deleted, batch = 0, []
@@ -159,8 +160,8 @@ async def delete_cache_keys(shop, prefix: str) -> Plan:
             deleted += await shop.redis.unlink(*batch)
         return f"{deleted} keys were deleted"
     warning = f" WARNING: this throws away {receipts} receipts that customers did not get yet." if receipts else ""
-    return Plan(f"Delete {count:,} keys that start with {prefix}:, about {size * count / min(count, 50) / 1e6:.0f} MB."
-                f"{warning}", {"prefix": prefix, "loses_receipts": receipts > 0}, work)
+    return Plan(f"Delete {len(keys):,} keys that start with {prefix}:, about {size / 1e6:.0f} MB."
+                f"{warning}", {"prefix": prefix, "keys": len(keys), "loses_receipts": receipts > 0}, work)
 
 
 async def move_to_dead_letters(shop, receipt_id: str) -> Plan:
