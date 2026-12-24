@@ -1,5 +1,6 @@
 """Every fault really breaks the shop, and the right repair really fixes it. Needs Postgres and redis-server."""
 
+import os
 import time
 
 import pytest
@@ -29,7 +30,8 @@ REPAIRS = {
 
 @pytest.fixture(scope="module")
 def shop():
-    with LocalShop(9) as shop:
+    number = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])  # pytest -n 3 gives each process its own shop
+    with LocalShop(9 + number) as shop:
         yield shop
 
 

@@ -113,7 +113,7 @@ def main() -> None:
             await saver.setup()
     asyncio.run(prepare())
 
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     file = RESULTS / f"{options.name}.jsonl"
     done = [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
     folder = Path(tempfile.gettempdir()) / f"nightshift-memory-{options.name}" if options.memory else None

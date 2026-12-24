@@ -127,7 +127,15 @@ async def break_shop(fault: str):
 
 @app.post("/api/reset")
 async def reset():
-    return (await app.state.shop.http.post("/reset", timeout=120)).json()
+    health = (await app.state.shop.http.post("/reset", timeout=120)).json()
+    question = await app.state.store.row("select * from questions where answer is null limit 1")
+    if question:  # what the team wanted to repair is gone
+        text = "I have put the whole shop back in order myself."
+        answer = {"decision": "reject", "reason": text, "remember": False} if question["kind"] == "approval" \
+            else {"text": "" if question["data"].get("stuck") else text}
+        await app.state.store.answer(question["id"], answer, "you")
+        work_on.delay(question["incident_id"])
+    return health
 
 
 @app.get("/api/incidents")

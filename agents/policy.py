@@ -8,7 +8,7 @@ from dataclasses import dataclass
 ALONE = {"restart_service", "move_to_dead_letters"}
 WITH_A_PERSON = {"rollback_service", "set_config", "create_index", "end_database_session", "delete_cache_keys",
                  "refund_charges"}
-MAX_REFUND = 100_000
+MAX_REFUND = 500_000
 
 
 @dataclass

@@ -40,6 +40,7 @@ function Body({ event }: { event: Event }) {
       <p className={`verdict ${data.decision}`}>
         {{ alone: "Allowed without asking", ask: "A person has to approve", never: "Forbidden" }[data.decision as string]}: {data.reason}.
       </p></>;
+    case "refused": return <p>{data.text}</p>;
     case "impossible": return <p>Not possible: {data.text}</p>;
     case "asked": return <p><Rich text={data.question} /></p>;
     case "answered": return <p>{data.text !== undefined ? data.text || "I take over." :

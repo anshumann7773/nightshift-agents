@@ -1,0 +1,66 @@
+# The whole system: docker compose up --build, then open http://localhost:8000
+x-agents: &agents
+  build: .
+  image: nightshift
+  environment: &settings
+    NIGHTSHIFT_DATABASE: postgresql://postgres:postgres@postgres/nightshift
+    NIGHTSHIFT_QUEUE: redis://redis/0
+    NIGHTSHIFT_LEAD_MODEL: ${NIGHTSHIFT_LEAD_MODEL:-anthropic:claude-opus-5-6}
+    NIGHTSHIFT_SPECIALIST_MODEL: ${NIGHTSHIFT_SPECIALIST_MODEL:-${NIGHTSHIFT_LEAD_MODEL:-anthropic:claude-opus-5-6}}
+    NIGHTSHIFT_WEBHOOK: ${NIGHTSHIFT_WEBHOOK:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    SHOP_URL: http://shop:7000
+    NIGHTSHIFT_MEMORY: /data/memory
+  volumes: [memory:/data]
+  extra_hosts: ["host.docker.internal:host-gateway"]  # for a model that runs on this computer
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    shop: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_PASSWORD: postgres}
+    command: postgres -c max_connections=200
+    healthcheck: {test: pg_isready -U postgres -h 127.0.0.1, interval: 2s, retries: 30}
+
+  redis:  # the queue of the agents
+    image: redis:8
+    healthcheck: {test: redis-cli ping, interval: 2s, retries: 30}
+
+  shop-redis:  # belongs to the shop, one fault fills it up
+    image: redis:8
+    healthcheck: {test: redis-cli ping, interval: 2s, retries: 30}
+
+  shop:  # what the agents look after
+    build: .
+    image: nightshift
+    command: uvicorn shop.controller:app --host 0.0.0.0 --port 7000 --log-level warning
+    environment:
+      SHOP_DATABASE: postgresql://postgres:postgres@postgres/shop
+      SHOP_REDIS: redis://shop-redis/0
+    healthcheck:
+      test: python -c "import urllib.request as r; r.urlopen('http://127.0.0.1:7000/health')"
+      interval: 5s
+      retries: 30
+    depends_on:
+      postgres: {condition: service_healthy}
+      shop-redis: {condition: service_healthy}
+
+  api:
+    <<: *agents
+    command: uvicorn agents.api:app --host 0.0.0.0 --port 8000 --log-level warning
+    ports: ["127.0.0.1:8000:8000"]
+
+  worker:
+    <<: *agents
+    command: celery -A agents.worker worker --concurrency 2 --loglevel info
+
+  scheduler:
+    <<: *agents
+    command: celery -A agents.worker beat --schedule /tmp/beat --loglevel warning
+
+volumes:
+  memory:

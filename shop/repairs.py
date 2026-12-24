@@ -12,7 +12,6 @@ from typing import Awaitable, Callable
 
 import psycopg
 
-from shop import releases
 from shop.common import DATABASE, DEAD_LETTERS, HEALTHY_CONFIG, QUEUE
 from shop.judge import orders_charged_twice
 from shop.tools import BadCall, check
@@ -46,21 +45,17 @@ async def rollback_service(shop, service: str, version: int) -> Plan:
     if service not in shop.versions:
         raise BadCall("only checkout and payments have releases")
     now = shop.versions[service]
-    try:
-        releases.find(service, version)
-    except ValueError as error:
-        raise BadCall(str(error)) from None
     if version >= now:
         raise BadCall(f"{service} runs v{now}, so a rollback needs a lower version")
+    known = {number for change in shop.changes if change.get("service") == service
+             for number in (change["old"], change["new"])}
+    if version not in known:
+        raise BadCall(f"v{version} of {service} never ran in this shop. It ran {', '.join(f'v{n}' for n in sorted(known))}")
 
     async def work() -> str:
         await shop.deploy(service, version)
         return f"{service} runs v{version} now"
-    text = f"Roll {service} back from v{now} to v{version}. Orders fail for about two seconds."
-    if not any(change.get("service") == service and version in (change["old"], change["new"])
-               for change in shop.changes):
-        text += f" Careful: v{version} never ran in this shop, see recent_changes."
-    return Plan(text,
+    return Plan(f"Roll {service} back from v{now} to v{version}. Orders fail for about two seconds.",
                 {"service": service, "from": now, "to": version}, work)
 
 

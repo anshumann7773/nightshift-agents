@@ -22,14 +22,14 @@ function arrange(events: Event[]) {
     if (block) block.to = at;
     return block;
   };
-  let open = 0;
+  let open = 0, before = events[0]?.time ?? 0;
   for (const { actor, kind, data, time, number } of events) {
     const mark = (lane: string, look: string, title: string) => marks.push({ lane, at: time, look, title, event: number });
     switch (kind) {
       case "opened": start("lead", time, "think", "Reads the alarm"); break;
       case "thought": {
-        const block = stop("lead", time);
-        if (block) Object.assign(block, { title: data.text || "Thinks", event: number });
+        if (!running.get("lead")?.length) start("lead", before, "think", "Thinks");
+        Object.assign(stop("lead", time)!, { title: data.text || "Thinks", event: number });
         open = data.calls.filter((call: { name: string }) => call.name === "delegate").length;
         if (!data.calls.length) start("lead", time, "think", "Thinks");
         break;
@@ -61,10 +61,11 @@ function arrange(events: Event[]) {
         start("lead", time, "think", "Thinks");
         break;
       }
+      case "refused": mark("rules", "never", data.text); start("lead", time, "think", "Thinks"); break;
       case "closed": stop("lead", time); break;
     }
+    before = time;
   }
-  // A single agent looks around itself: its marks sit between its thoughts.
   return { blocks, marks };
 }
 
@@ -113,6 +114,12 @@ export function Score({ view, onSeek, onPick }: {
   const bar = Math.max(1, inner / span * 2 - 0.6);
   const step = [15, 30, 60, 120, 300, 600].find(seconds => span / seconds <= (width < 560 ? 4 : 9)) ?? 1200;
 
+  const ticks: { seconds: number; place: number }[] = [];
+  for (let seconds = 0; seconds <= view.end - view.start; seconds += step) {
+    const place = x(view.start + seconds);
+    if (!ticks.length || place - ticks.at(-1)!.place > step / span * inner * 0.95) ticks.push({ seconds, place });
+  }
+
   const seek = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!onSeek || event.buttons !== 1) return;
     const place = (event.clientX - event.currentTarget.getBoundingClientRect().left - labels) / inner;
@@ -126,13 +133,10 @@ export function Score({ view, onSeek, onPick }: {
            aria-label="Orders of the shop over time, and which agent worked when">
         <text x={0} y={14} className="lane-name">Orders</text>
         <text x={0} y={30} className="lane-note">per second</text>
-        {Array.from({ length: Math.floor(span / step) + 1 }, (_, index) => index * step).map(seconds => {
-          const place = labels + seconds / span * inner;
-          return <g key={seconds}>
-            <line x1={place} x2={place} y1={0} y2={height - 18} className="grid" />
-            {place < width - 24 && <text x={place + 3} y={height - 4} className="tick">{clock(seconds)}</text>}
-          </g>;
-        })}
+        {ticks.map(({ seconds, place }) => <g key={seconds}>
+          <line x1={place} x2={place} y1={0} y2={height - 18} className="grid" />
+          {place < width - 24 && <text x={place + 3} y={height - 4} className="tick">{clock(seconds)}</text>}
+        </g>)}
         {view.samples.map(sample => {
           const [rate, failed] = sample.services.customers ?? [0, 0];
           const all = (rate ?? 0) / most * (CURVE - 6), lost = all * (failed ?? 0) / 100;

@@ -11,3 +11,4 @@ psycopg[binary,pool]>=3.3
 redis>=8.2
 celery>=5.7
 pytest>=8
+pytest-xdist>=3

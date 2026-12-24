@@ -227,7 +227,8 @@ class Team:
                                 arguments=arguments, plan=plan["text"], money=plan["money"],
                                 decision=verdict.decision, reason=verdict.reason, question=question_id)
         if verdict.decision == "never":
-            text = f"The rules forbid this: {verdict.reason}. The plan was: {plan['text']}"
+            text = (f"The rules forbid this: {verdict.reason}. The plan was: {plan['text']} Nobody can approve it here. If "
+                    "nothing else is left to do, close the incident with handed_over and say what a person has to do.")
             return Command(update={**done, "results": [{"id": call["id"], "text": text}]}, goto="collect")
         proposal = {"open": True, "id": question_id, "call_id": call["id"], "name": name, "arguments": arguments,
                     "plan": plan["text"], "facts": plan["facts"]}
@@ -334,6 +335,7 @@ class Team:
         serious = [alarm for alarm in alarms if BUSY not in alarm]
         if outcome not in ("repaired", "nothing_broken", "handed_over") or (serious and outcome != "handed_over"):
             text = f"The incident can't be closed with the outcome {outcome}, alarms still ring: {'; '.join(serious)}"
+            await self.store.record(state["incident_id"], f"refused-{state['turn']}", "rules", "refused", text=text)
             return Command(update={"results": [{"id": call["id"], "text": text}]}, goto="collect")
         await self.finish(state, outcome, cause, summary)
         if self.memory and outcome != "handed_over":
@@ -348,6 +350,8 @@ class Team:
     async def remember(self, state: State, outcome: str, cause: str) -> None:
         """Keep what was measured to work. Nothing is remembered from incidents that stayed open."""
         repairs = state.get("repairs", [])
+        if outcome == "repaired" and not repairs:
+            return  # it went away by itself, so nobody knows what helps
         helped = [repair for index, repair in enumerate(repairs) if repair["worked"] or index < len(repairs) - 1]
         names = sorted({repair["repair"] for repair in helped})
         for memory_id in state["memories"]:
