@@ -33,13 +33,13 @@ SYMPTOMS = {
 
 
 @pytest.fixture
-def remember(tmp_path):
+def remember():
     def start(work):
         async def main():
             await create_database(URL)
             async with Store.open(URL) as store:
                 await store.rows("truncate memories")
-                memory = Memory(store, tmp_path)
+                memory = Memory(store)
                 return await work(memory, {name: await memory.save("incident", symptoms, name)
                                            for name, symptoms in SYMPTOMS.items()})
         return asyncio.run(main())
@@ -60,3 +60,12 @@ def test_a_memory_that_misleads_twice_is_left_out(remember):
             await memory.rate(ids["bank_down"], f"incident {number}", worked=False)
         return found
     assert remember(work) == [1, 1, 0]
+
+
+def test_the_index_follows_postgres(remember):
+    """Another worker saves or an old memory is deleted: only Postgres knows about it at first."""
+    async def work(memory, ids):
+        await memory.recall(SYMPTOMS["bank_down"])
+        await memory.store.rows("update memories set id = 'from another worker' where id = %s", ids["bank_down"])
+        return [found["id"] for found in await memory.recall(SYMPTOMS["bank_down"])]
+    assert remember(work) == ["from another worker"]

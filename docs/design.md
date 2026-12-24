@@ -62,6 +62,9 @@ Chroma, half from equal lines. Vectors alone were not enough: "service unavailab
 same bank look alike to them, but need different repairs. `tests/test_memory.py` checks this with errors from the real
 shop.
 
+Postgres holds the memories, and each worker process fills its own Chroma index from there. A Chroma folder shared by
+two workers looked simpler, but one of them never saw what the other had learned.
+
 A memory that misled the team twice more than it helped is no longer used. The lead is told to check a memory before it
 uses it, because the same symptom can have another cause.
 

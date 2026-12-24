@@ -1,16 +1,15 @@
 """What the team remembers: incidents that were really repaired, and advice people gave.
 
-Postgres holds the memories. Chroma finds the ones that look like the current incident.
+Postgres holds the memories. Chroma finds the ones that look like the current incident. Every worker process has its
+own Chroma index and fills it from Postgres, because Chroma's files don't work with several processes.
 """
 
 import asyncio
 import hashlib
-from pathlib import Path
 
 import chromadb
 from psycopg.types.json import Jsonb
 
-from agents.settings import MEMORY_FOLDER
 from agents.store import Store
 
 ALIKE = 0.75  # from 0 to 1
@@ -31,11 +30,11 @@ def alike(one: str, other: str, distance: float) -> float:
 
 
 class Memory:
-    def __init__(self, store: Store, folder: Path = MEMORY_FOLDER):
+    def __init__(self, store: Store):
         self.store = store
-        folder.mkdir(parents=True, exist_ok=True)
-        client = chromadb.PersistentClient(str(folder))
-        self.index = client.get_or_create_collection("memories", configuration={"hnsw": {"space": "cosine"}})
+        name = "memories-" + hashlib.sha256(store.pool.conninfo.encode()).hexdigest()[:16]
+        self.index = chromadb.EphemeralClient().get_or_create_collection(
+            name, configuration={"hnsw": {"space": "cosine"}})
 
     async def save(self, kind: str, symptoms: str, text: str, data: dict | None = None) -> str:
         """Saving the same memory twice keeps one, so a repeated step does no harm."""
@@ -43,12 +42,20 @@ class Memory:
         await self.store.rows(
             "insert into memories (id, kind, symptoms, text, data) values (%s, %s, %s, %s, %s) on conflict do nothing",
             memory_id, kind, symptoms, text, Jsonb(data or {}))
-        await asyncio.to_thread(self.index.upsert, ids=[memory_id], documents=[traits(symptoms)],
-                                metadatas=[{"kind": kind}])
         return memory_id
+
+    async def catch_up(self) -> None:
+        """Bring the index to the state of Postgres, where other workers may have saved something."""
+        wanted = {row["id"]: row["symptoms"] for row in await self.store.rows("select id, symptoms from memories")}
+        known = set((await asyncio.to_thread(self.index.get, include=[]))["ids"])
+        if gone := list(known - set(wanted)):
+            await asyncio.to_thread(self.index.delete, ids=gone)
+        if new := [memory_id for memory_id in wanted if memory_id not in known]:
+            await asyncio.to_thread(self.index.upsert, ids=new, documents=[traits(wanted[name]) for name in new])
 
     async def recall(self, symptoms: str, count: int = 3) -> list[dict]:
         """Similar memories, best first. One that keeps misleading the team is left out."""
+        await self.catch_up()
         found = await asyncio.to_thread(self.index.query, query_texts=[traits(symptoms)], n_results=count * 5)
         memories = []
         for memory_id, distance in zip(found["ids"][0], found["distances"][0]):

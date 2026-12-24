@@ -52,6 +52,9 @@ export ANTHROPIC_API_KEY=...
 docker compose up --build      # then open http://localhost:8000
 ```
 
+Break the shop with the buttons on the right. `docker compose down` keeps the memories, `docker compose down -v` deletes
+them.
+
 With an open model on your own computer you need no key. This is the one from the table above, on
 [llama.cpp](https://github.com/ggml-org/llama.cpp):
 

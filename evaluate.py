@@ -11,7 +11,6 @@ import argparse
 import asyncio
 import json
 import queue
-import tempfile
 import threading
 import time
 import uuid
@@ -59,11 +58,11 @@ def watch(shop: LocalShop, samples: list, start: float, stop: threading.Event) -
                                      for name, numbers in health["services"].items()}})
 
 
-async def run(fault: str, team: str, shop: LocalShop, url: str, memory_folder: Path | None) -> dict:
+async def run(fault: str, team: str, shop: LocalShop, url: str, remember: bool) -> dict:
     client, start = ShopClient(shop.url), time.time()
     alarms = shop.get("/health")["alarms"]
     async with Store.open(url) as store:
-        memory = Memory(store, memory_folder) if memory_folder else None
+        memory = Memory(store) if remember else None
         agents = Team(store, memory, client, settings.LEAD_MODEL, settings.SPECIALIST_MODEL)
         incident_id = f"{fault}-{uuid.uuid4().hex[:6]}"
         await store.open_incident(incident_id, alarms, team, {"lead": settings.LEAD_MODEL})
@@ -116,7 +115,6 @@ def main() -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     file = RESULTS / f"{options.name}.jsonl"
     done = [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
-    folder = Path(tempfile.gettempdir()) / f"nightshift-memory-{options.name}" if options.memory else None
     shops: queue.Queue[LocalShop] = queue.Queue()
 
     def job(fault: str, number: int) -> None:
@@ -128,7 +126,7 @@ def main() -> None:
             threading.Thread(target=watch, args=(shop, samples, start, stop), daemon=True).start()
             time.sleep(12)
             shop.break_it(fault, reset=False)
-            result = {"round": number, **asyncio.run(run(fault, options.team, shop, url, folder)),
+            result = {"round": number, **asyncio.run(run(fault, options.team, shop, url, options.memory)),
                       "start": start, "samples": samples}
             with open(file, "a") as output:
                 output.write(json.dumps(result, default=str) + "\n")

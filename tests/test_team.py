@@ -90,7 +90,7 @@ class SmallShop:
 
 
 @pytest.fixture
-def run(tmp_path):
+def run():
     """Runs an incident to its end. The person gives the prepared answers one after the other."""
     def start(shop, lead, specialist=None, answers=(), team="team"):
         async def main():
@@ -100,7 +100,7 @@ def run(tmp_path):
             async with Store.open(URL) as store:
                 await store.rows("truncate incidents, memories cascade") if not start.used else None
                 start.used = True
-                memory = Memory(store, tmp_path)
+                memory = Memory(store)
                 incident_id, waiting = uuid.uuid4().hex, list(answers)
                 await store.open_incident(incident_id, ["30% of customer orders fail"], team, {})
                 while True:

@@ -12,8 +12,6 @@ x-agents: &agents
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     SHOP_URL: http://shop:7000
-    NIGHTSHIFT_MEMORY: /data/memory
-  volumes: [memory:/data]
   extra_hosts: ["host.docker.internal:host-gateway"]  # for a model that runs on this computer
   depends_on:
     postgres: {condition: service_healthy}
@@ -25,6 +23,7 @@ services:
     image: postgres:16
     environment: {POSTGRES_PASSWORD: postgres}
     command: postgres -c max_connections=200
+    volumes: [database:/var/lib/postgresql/data]  # incidents and memories survive "docker compose down"
     healthcheck: {test: pg_isready -U postgres -h 127.0.0.1, interval: 2s, retries: 30}
 
   redis:  # the queue of the agents
@@ -64,4 +63,4 @@ services:
     command: celery -A agents.worker beat --schedule /tmp/beat --loglevel warning
 
 volumes:
-  memory:
+  database:
