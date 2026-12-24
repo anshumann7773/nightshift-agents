@@ -60,6 +60,7 @@ export function headline(events: Event[], sample: Sample | undefined, waiting: b
   const title = alarm ? `${alarm[0].toUpperCase()}${alarm.slice(1)}.` : events.length ? "The alarm has stopped." : "The shop is fine.";
   if (waiting) return [title, "The team needs you."];
   if (!last) return [title, alarm ? "The team is being called." : "Nobody has to wake up. Break something."];
+  if (last.kind === "trouble") return [title, "The team can't work. The log below says why."];
   if (last.kind === "answered" && last.data.decision !== "reject") return [title, "The repair is running."];
   if (last.kind === "repaired") return [title, "The team measures if the repair helped."];
   const open = new Set<string>();

@@ -35,7 +35,8 @@ customer note. Whatever a model believes after reading it, its repair still has 
 ## A yes is for one plan
 
 A person approves a plan with its facts, for example "delete 5,627 keys". If the facts are different when the repair
-starts, it does not run. The team makes a new plan and asks again. Nobody answers for 15 minutes? Then the answer is no.
+starts, it does not run. The team makes a new plan and asks again. Nobody answers for 15 minutes? Then the answer is no,
+and a team that is out of ideas hands over to a person instead of spending more tokens.
 
 ## Crashes
 

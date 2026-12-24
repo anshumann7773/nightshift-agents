@@ -12,6 +12,7 @@ from agents.models import Reply
 from agents.store import Store, create_database
 from agents.team import Team
 from agents.work import advance
+from agents.worker import answer_late_questions
 
 SERVER = os.environ.get("SHOP_POSTGRES", "postgresql://postgres@localhost:5433")
 URL = f"{SERVER}/nightshift_test_{os.environ.get('PYTEST_XDIST_WORKER', 'gw0')}"  # each test process has its own
@@ -238,3 +239,22 @@ def test_a_team_without_ideas_calls_a_person(run):
     assert incident["outcome"] == "repaired"
     incident, _, _ = run(SmallShop(), ScriptedModel(*["I have no idea"] * 14), answers=[{"text": ""}])
     assert incident["outcome"] == "handed_over"
+
+
+def test_silence_is_never_a_yes(run):
+    """Nobody answers for a long time: no repair runs, and a team without ideas stops instead of asking forever."""
+    async def ask_and_wait():
+        async with Store.open(URL) as store:
+            await store.open_incident(incident["id"] + "-late", [], "team", {})
+            for name, kind, data in (("a", "approval", {}), ("b", "question", {}), ("c", "question", {"stuck": True})):
+                await store.ask(incident["id"] + name, incident["id"] + "-late", kind, data)
+            await answer_late_questions(store)
+            early = await store.rows("select 1 from questions where id like %s and answer is not null",
+                                     incident["id"] + "_")
+            await store.rows("update questions set asked_at = now() - interval '1 day' where answer is null")
+            await answer_late_questions(store)
+            return early, [(await store.question(incident["id"] + name))["answer"] for name in "abc"]
+    incident, _, _ = run(SmallShop(), ScriptedModel(ROLLBACK, CLOSE), answers=[YES])
+    early, (approval, question, stuck) = asyncio.run(ask_and_wait())
+    assert not early and approval["decision"] == "reject" and "nobody answered" in question["text"]
+    assert stuck["text"] == "", "a text would count as a hint"

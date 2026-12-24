@@ -102,7 +102,7 @@ aside h2 { font-size: 18px; letter-spacing: -0.01em; margin-bottom: 6px; }
 .log .lead .what > p:first-child { font-size: 17px; }
 .log .verdict { font-weight: 550; }
 .log .verdict.ask { color: #8a5200; }
-.log .verdict.never, .log .impossible .what, .log .refused .what, .log .failed .what { color: var(--lost-ink); }
+.log .verdict.never, .log .impossible .what, .log .refused .what, .log .failed .what, .log .trouble .what { color: var(--lost-ink); }
 .log .verdict.alone, .log .verified .what { color: var(--good-ink); }
 .remembered { border-left: 3px solid var(--good); padding-left: 14px; margin: 8px 0; }
 code { font: 0.88em var(--mono); }

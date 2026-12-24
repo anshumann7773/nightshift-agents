@@ -1,8 +1,12 @@
 """The rules hold, whatever a language model asks for."""
 
+import asyncio
+
 import pytest
+from redis.exceptions import RedisError
 
 from agents.policy import MAX_REFUND, judge
+from shop import tools
 
 
 def plan(text: str = "", money: float = 0.0, **facts) -> dict:
@@ -32,3 +36,11 @@ def test_refunds():
 
 def test_unknown_repairs_are_forbidden():
     assert judge("drop_database", plan()).decision == "never"
+
+
+def test_a_tool_reports_that_the_shop_is_broken():
+    """Redis is full or down, and the agent hears that. Its incident must not stop because of it."""
+    async def redis_overview(shop):
+        raise RedisError("connection refused")
+    text = asyncio.run(tools.call({"redis_overview": redis_overview}, None, "redis_overview", {}))
+    assert text == "ERROR: RedisError: connection refused"

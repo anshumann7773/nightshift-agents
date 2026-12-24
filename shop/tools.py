@@ -6,13 +6,16 @@ import time
 import typing
 from typing import Callable
 
+import httpx
 import psycopg
+from redis.exceptions import RedisError
 
 from shop import releases
 from shop.common import BANKS, DATABASE, DEAD_LETTERS, QUEUE
 
 TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
 MAX_TEXT = 4000
+BROKEN = (psycopg.Error, RedisError, httpx.HTTPError)  # the shop is broken, so looking can fail too
 
 
 class BadCall(Exception):
@@ -135,7 +138,6 @@ async def redis_overview(shop) -> str:
 
 async def test_banks(shop) -> str:
     """Ask both partner banks for a test charge with the current key. No money moves."""
-    import httpx
     lines, key = [], shop.config.read()["bank_key"]
     async with httpx.AsyncClient(base_url=BANKS, timeout=3) as http:
         for bank in ("sbi", "hdfc"):
@@ -199,6 +201,6 @@ async def call(functions: dict[str, Callable], shop, name: str, arguments: dict)
     try:
         text = await functions[name](shop, **check(functions, name, arguments)) if name in functions \
             else check(functions, name, arguments)
-    except BadCall as error:
-        return f"ERROR: {error}"
+    except (BadCall, *BROKEN) as error:
+        return f"ERROR: {type(error).__name__}: {error}" if isinstance(error, BROKEN) else f"ERROR: {error}"
     return text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + "\n(cut)"

@@ -319,7 +319,7 @@ class Team:
         await self.store.record(state["incident_id"], f"answer-{question_id}", "person", "answered",
                                 question=question_id, **answer)
         if not answer.get("text"):
-            await self.finish(state, "handed_over", "not found", "The team used up its budget. A person took over.")
+            await self.finish(state, "handed_over", "not found", "The team used up its budget. A person has to take over.")
             return Command(goto=END)
         hint = {"role": "user", "text": f"The person on call gives you a hint: {answer['text']}"}
         return Command(update={"messages": [hint], "turn_limit": state["turn"] + 6, "tokens": -state["tokens"]},

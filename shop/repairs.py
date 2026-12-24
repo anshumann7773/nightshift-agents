@@ -14,7 +14,7 @@ import psycopg
 
 from shop.common import DATABASE, DEAD_LETTERS, HEALTHY_CONFIG, QUEUE
 from shop.judge import orders_charged_twice
-from shop.tools import BadCall, check
+from shop.tools import BROKEN, BadCall, check
 
 
 @dataclass
@@ -227,7 +227,7 @@ async def make_plan(shop, name: str, arguments: dict) -> Plan:
 async def preview(shop, name: str, arguments: dict) -> dict:
     try:
         plan = asdict(await make_plan(shop, name, arguments))
-    except BadCall as error:
+    except (BadCall, *BROKEN) as error:
         return {"error": str(error)}
     del plan["work"]
     return plan
@@ -241,5 +241,5 @@ async def run(shop, name: str, arguments: dict) -> dict:
         if approved is not None and approved != plan.facts:
             return {"changed": True, "text": f"The situation has changed since the approval. Now it would be: {plan.text}"}
         return {"text": await plan.work()}
-    except (BadCall, psycopg.Error) as error:
+    except (BadCall, *BROKEN) as error:
         return {"error": str(error)}
