@@ -35,6 +35,7 @@ button, textarea, input { font: inherit; color: inherit; }
 .top nav { display: flex; gap: 24px; }
 .top nav a { text-decoration: none; color: #b9c3ea; padding-bottom: 4px; border-bottom: 2px solid transparent; }
 .top nav a:hover { color: #fff; }
+.top p { margin: 0 0 0 auto; color: #b9c3ea; font-size: 15px; }
 .top nav a[aria-current] { color: #fff; border-color: var(--lamp); }
 
 /* The stage: what happens, as a score with one line for each player */
@@ -172,7 +173,8 @@ details pre { font: 12.5px/1.55 var(--mono); background: var(--sheet); margin: 6
 
 @media (max-width: 900px) {
   .wide { width: calc(100% - 32px); }
-  .top { padding-inline: 16px; gap: 20px; justify-content: space-between; }
+  .top { padding-inline: 16px; gap: 6px 10px; justify-content: space-between; flex-wrap: wrap; }
+  .top p { order: 1; width: 100%; font-size: 14px; }
   .top nav { gap: 15px; font-size: 15px; }
   .stage { padding-top: 26px; }
   .columns { grid-template-columns: minmax(0, 1fr); gap: 30px; }

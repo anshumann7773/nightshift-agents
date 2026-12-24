@@ -41,6 +41,7 @@ export function App() {
     <header className="top">
       <a className="logo" href="#/">Nightshift</a>
       <nav>{tab("", live ? "Live" : "Incident")}{tab("results", "Results")}{tab("memory", "Memory")}<a href={CODE}>Code</a></nav>
+      <p>AI agents on call for a small payments shop</p>
     </header>
     {page === "results" ? <Results index={index} />
       : page === "memory" ? <MemoryPage live={live} />
