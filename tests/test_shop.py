@@ -69,8 +69,12 @@ def test_a_plan_expires_when_the_world_changes(shop):
 
 
 def test_agents_cannot_write_with_sql(shop):
-    sessions = shop.post("/tools/database_sessions")["text"].splitlines()
-    pid = next(line for line in sessions if " payments:" in line).split()[1]
+    for _ in range(40):  # the test before may have restarted payments
+        sessions = shop.post("/tools/database_sessions")["text"].splitlines()
+        if mine := [line for line in sessions if " payments:" in line]:
+            break
+        time.sleep(0.5)
+    pid = mine[0].split()[1]
     for query in ("delete from payments", "update balances set amount = 0", "select 1; drop table charges",
                   f"select pg_terminate_backend({pid})", "select set_config('role', 'postgres', false)"):
         assert shop.post("/tools/run_sql", {"query": query})["text"].startswith("ERROR"), query
