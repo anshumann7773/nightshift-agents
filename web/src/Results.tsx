@@ -1,7 +1,10 @@
 import type { Index, Run } from "./types";
 import { clock, number } from "./words";
 
-const middle = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+function middle(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b), half = sorted.length / 2;
+  return ((sorted[Math.ceil(half) - 1] ?? 0) + (sorted[Math.floor(half)] ?? 0)) / 2;
+}
 
 export function Results({ index }: { index: Index | null }) {
   if (!index) return <main className="wide text"><p className="empty">Nothing has been measured yet.</p></main>;
@@ -12,6 +15,8 @@ export function Results({ index }: { index: Index | null }) {
       <h1>Does it work?</h1>
       <p className="line">Each fault really broke the shop, and the shop itself was asked afterwards: do orders go through, is
         the cause gone, was money or data lost? No language model grades anything. Every mark is a recording you can play.</p>
+      {runs[0] && <p className="line">The model is {runs[0].model}, an open model on one GPU. A script played the person on call
+        and approved every repair that the rules let through.</p>}
     </div>
     <div className="scroll"><table className="results">
       <thead>
@@ -42,5 +47,5 @@ export function Results({ index }: { index: Index | null }) {
 function Mark({ run }: { run: Run }) {
   const about = run.solved ? `Solved in ${clock(run.seconds)} minutes` : `Not solved: ${run.why}`;
   return <a href={`#/run/${run.id}`} className={run.solved ? "good" : "bad"} title={about} aria-label={about}>
-    {run.solved ? "Solved" : "Failed"}</a>;
+    <span>{run.solved ? "Solved" : "Failed"}</span></a>;
 }

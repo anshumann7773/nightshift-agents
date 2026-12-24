@@ -17,6 +17,8 @@ that shouldn't be, were receipts lost? The agents can't talk their way to a good
 The **lead** does not read logs itself. It gives tasks to four **specialists**, which work at the same time. Each one has only
 a few tools, reads a lot and reports a few sentences. This keeps the lead's conversation short, but a report can leave
 out the one line that mattered. That is why the same tests also run with a single agent that has all tools.
+It solved as many incidents, twice as fast (`NIGHTSHIFT_TEAM=single`). A team could pay off when one
+conversation gets too long for the model, or when each specialist may only reach its own systems. That is not measured here.
 
 The graph is in `agents/team.py`. Looking happens in parallel. Everything that changes something happens alone:
 

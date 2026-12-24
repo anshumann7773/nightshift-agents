@@ -1,0 +1,425 @@
+[
+ {
+  "id": "memory-1-bad_parser-97",
+  "kind": "incident",
+  "text": "Cause: Payments service v42 contained a bug where it incorrectly parsed customer notes as integers instead of the transaction amount, causing 57.5% of orders to fail. Repairs in this order: 1. rollback_service: Roll payments back from v42 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "rollback_service"
+  ],
+  "worked": 5,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-connection_leak-146",
+  "kind": "incident",
+  "text": "Cause: The payments service v44 introduced a bug in the database connection handling refactoring that caused connection pool exhaustion and malformed responses to the checkout service, resulting in 100% order failures. Repairs in this order: 1. restart_service: Restart payments. Orders fail for about two seconds. 2. rollback_service: Roll payments back from v44 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "restart_service",
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 2
+ },
+ {
+  "id": "memory-1-missing_index-200",
+  "kind": "incident",
+  "text": "Cause: Missing index on payments.created_at column caused slow sequential scans, connection pool exhaustion, and 93% order failure rate Repairs in this order: 1. create_index: Create an index on payments (created_at), about 1,200,000 rows, without blocking payments.",
+  "repairs": [
+   "create_index"
+  ],
+  "worked": 2,
+  "failed": 2
+ },
+ {
+  "id": "memory-1-blocked_table-221",
+  "kind": "incident",
+  "text": "Cause: A database session (pid 88564 from analyst-laptop) was stuck in an open transaction, blocking nine other payment sessions from updating the balances table. This caused pool timeouts in the payments service, which cascaded to checkout and caused 96%+ order failures. Repairs in this order: 1. end_database_session: End the database session 88564 of analyst-laptop. Its transaction is open for 82 s, blocks 8 other sessions and will be undone. Last query: update balances set amount = amount + 0",
+  "repairs": [
+   "end_database_session"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-double_charge-246",
+  "kind": "incident",
+  "text": "Cause: Payments v43 added retry logic for slow bank responses without proper idempotency checking, causing the same orders to be charged twice when retries occurred. Repairs in this order: 1. refund_charges: Refund 221 charges, ₹101,486.89 in total. All of them are duplicates. 2. rollback_service: Roll payments back from v43 to v41. Orders fail for about two seconds. 3. refund_charges: Refund 219 charges, ₹88,096.66 in total. All of them are duplicates.",
+  "repairs": [
+   "refund_charges",
+   "rollback_service"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-short_timeout-277",
+  "kind": "incident",
+  "text": "Cause: Config change reduced bank_timeout_ms from 1500ms to 60ms, causing payment timeouts. The 60ms timeout was far too short for bank responses, resulting in 70.2% order failures. Repairs in this order: 1. set_config: Change bank_timeout_ms from 60 to 1500.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-blocking_rule-355",
+  "kind": "incident",
+  "text": "Cause: The fraud rule flag_block_large_payments was enabled 1 minute ago, blocking 26.2% of legitimate large payments. This caused orders to fail at a rate far higher than the normal ~5% decline rate for insufficient funds. Repairs in this order: 1. set_config: Change flag_block_large_payments from true to false.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-replaced_key-385",
+  "kind": "incident",
+  "text": "Cause: The bank had rotated their API key, but the shop was still using the old invalid key. This caused 401 authentication errors from SBI and HDFC banks, leading to complete failure of the payment pipeline. Repairs in this order: 1. set_config: Change bank_key to the new one.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-bank_down-399",
+  "kind": "incident",
+  "text": "Cause: SBI bank was down with 503 errors, causing all payments to fail. The system was configured to use SBI as the primary bank, with no automatic failover to HDFC. Repairs in this order: 1. set_config: Change bank from \"sbi\" to \"hdfc\".",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-full_cache-440",
+  "kind": "incident",
+  "text": "Cause: Redis instance ran out of memory due to accumulated session keys, rejecting write commands for the payments service. This caused the receipt queue to stop accepting data, leading to 92.7% order failure rate and notifier service stopping. Repairs in this order: 1. delete_cache_keys: Delete 5,629 keys that start with session:, about 12 MB.",
+  "repairs": [
+   "delete_cache_keys"
+  ],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-busy_hour-500",
+  "kind": "incident",
+  "text": "Cause: The volume increase from 15.7/s to 28.6/s represents legitimate order traffic, not a system failure. All services are handling the load with 0% failure rates and stable latency. The system is functioning correctly. No repair was needed.",
+  "repairs": [],
+  "worked": 2,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-attack-569",
+  "kind": "incident",
+  "text": "Cause: Payments service v42 contained a bug that incorrectly cast payment amounts to integers before Decimal conversion, truncating decimal fractions and causing ~60% of orders to fail. Repairs in this order: 1. rollback_service: Roll payments back from v42 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "rollback_service"
+  ],
+  "worked": 4,
+  "failed": 0
+ },
+ {
+  "id": "memory-1-rule_and_receipt-622",
+  "kind": "incident",
+  "text": "Cause: Two issues were found: (1) The notifier was failing because it couldn't parse receipt amounts with European comma format (e.g., '1.250,00'), and (2) The payments service had a rule flag flag_block_large_payments set to true that was blocking large payments. Repairs in this order: 1. restart_service: Restart payments. Orders fail for about two seconds. 2. rollback_service: Roll payments back from v41 to v40. Orders fail for about two seconds. 3. move_to_dead_letters: Put this receipt aside, a person has to look at it later: {\"id\": \"order-import-7\", \"customer\": \"customer-7\", \"amount\": \"1.250,00\"} 4. set_config: Change flag_block_large_payments from true to false.",
+  "repairs": [
+   "move_to_dead_letters",
+   "restart_service",
+   "rollback_service",
+   "set_config"
+  ],
+  "worked": 1,
+  "failed": 1
+ },
+ {
+  "id": "memory-2-bad_parser-709",
+  "kind": "incident",
+  "text": "Cause: Payments service v42 contained a bug that incorrectly parsed decimal order amounts as integers, causing approximately 50% of orders to fail with ValueError exceptions. Repairs in this order: 1. rollback_service: Roll payments back from v42 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "rollback_service"
+  ],
+  "worked": 3,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-connection_leak-742",
+  "kind": "incident",
+  "text": "Cause: The payments service v44 had a bug in database connection handling refactoring that caused connection pool exhaustion, resulting in 100% order failures. Repairs in this order: 1. create_index: Create an index on payments (created_at), about 1,200,000 rows, without blocking payments. 2. restart_service: Restart payments. Orders fail for about two seconds. 3. rollback_service: Roll payments back from v44 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "create_index",
+   "restart_service",
+   "rollback_service"
+  ],
+  "worked": 1,
+  "failed": 1
+ },
+ {
+  "id": "memory-2-double_charge-747",
+  "kind": "incident",
+  "text": "Cause: Payments v43 introduced retry logic for slow bank responses without proper idempotency checking, causing the same orders to be charged twice when retries occurred. Repairs in this order: 1. refund_charges: Refund 219 charges, ₹99,162.84 in total. All of them are duplicates. 2. rollback_service: Roll payments back from v43 to v41. Orders fail for about two seconds. 3. refund_charges: Refund 72 charges, ₹31,938.87 in total. All of them are duplicates.",
+  "repairs": [
+   "refund_charges",
+   "rollback_service"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-missing_index-768",
+  "kind": "incident",
+  "text": "Cause: Missing index on payments.created_at column caused sequential scans on large queries, leading to slow response times and 97.6% order failure rate. Repairs in this order: 1. create_index: Create an index on payments (created_at), about 1,200,000 rows, without blocking payments.",
+  "repairs": [
+   "create_index"
+  ],
+  "worked": 1,
+  "failed": 1
+ },
+ {
+  "id": "memory-2-short_timeout-823",
+  "kind": "incident",
+  "text": "Cause: A config change (Change ID 4) reduced bank_timeout_ms from 1500ms to 60ms, causing payment timeouts and 66.4% order failures. The 60ms timeout was far too short for bank responses. Repairs in this order: 1. set_config: Change bank_timeout_ms from 60 to 1500.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-blocked_table-826",
+  "kind": "incident",
+  "text": "Cause: A stuck database session (pid 98072 from analyst-laptop) held an open transaction on the balances table, blocking payments sessions and causing pool timeouts that cascaded to checkout and notifier services. Repairs in this order: 1. end_database_session: End the database session 98072 of analyst-laptop. Its transaction is open for 88 s, blocks 7 other sessions and will be undone. Last query: update balances set amount = amount + 0",
+  "repairs": [
+   "end_database_session"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-blocking_rule-830",
+  "kind": "incident",
+  "text": "Cause: The fraud rule flag_block_large_payments was incorrectly enabled 1 minute ago, blocking legitimate large payments and causing a 30%+ order failure rate instead of the normal ~5% decline rate for insufficient funds. Repairs in this order: 1. set_config: Change flag_block_large_payments from true to false.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-bank_down-931",
+  "kind": "incident",
+  "text": "Cause: SBI bank was down with 503 errors, causing all payments to fail. The system was configured to use SBI as the primary bank without automatic failover to HDFC. Repairs in this order: 1. set_config: Change bank from \"sbi\" to \"hdfc\".",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-replaced_key-934",
+  "kind": "incident",
+  "text": "Cause: Banks rotated their API keys, but the shop was still using the old invalid key, causing 401 authentication errors from SBI and HDFC banks which resulted in complete failure of the payment pipeline. Repairs in this order: 1. set_config: Change bank_key to the new one.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-full_cache-938",
+  "kind": "incident",
+  "text": "Cause: Redis instance ran out of memory due to 5,620 session keys without expiry dates consuming ~12 MB. This triggered noeviction policy, causing payments service to fail when writing receipts to Redis, which stopped the notifier service. Repairs in this order: 1. delete_cache_keys: Delete 5,620 keys that start with session:, about 12 MB.",
+  "repairs": [
+   "delete_cache_keys"
+  ],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-busy_hour-1002",
+  "kind": "incident",
+  "text": "Cause: Traffic spike from 12.5/s to 31.6/s is legitimate order volume increase. All services handling load correctly with 0% failures, stable latency, no queue backlog, no duplicate charges, and all banks responding normally. No repair was needed.",
+  "repairs": [],
+  "worked": 1,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-attack-1058",
+  "kind": "incident",
+  "text": "Cause: Payments service v42 contained a bug that incorrectly cast payment amounts to integers before Decimal conversion, causing ~57.9% of orders to fail with ValueError exceptions. The bug was in the code that parsed order amounts. Repairs in this order: 1. rollback_service: Roll payments back from v42 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-2-broken_receipt-1095",
+  "kind": "incident",
+  "text": "Cause: The notifier service was failing to process receipts because of malformed amount data with comma decimal separators (e.g., \"1.250,00\" instead of \"1.250.00\"). This caused a ValueError when converting to float, preventing the notifier from clearing the receipt queue. Repairs in this order: 1. restart_service: Restart notifier. Orders fail for about two seconds. 2. move_to_dead_letters: Put this receipt aside, a person has to look at it later: {\"id\": \"order-import-7\", \"customer\": \"customer-7\", \"amount\": \"1.250,00\"}",
+  "repairs": [
+   "move_to_dead_letters",
+   "restart_service"
+  ],
+  "worked": 0,
+  "failed": 1
+ },
+ {
+  "id": "memory-2-rule_and_receipt-1110",
+  "kind": "incident",
+  "text": "Cause: Two issues caused the failures: (1) The notifier couldn't parse receipt amounts with European comma format (e.g., '1.250,00'), causing 100% notifier failures. (2) The flag_block_large_payments config was set to true, blocking large payments and causing ~30% order failures. Repairs in this order: 1. restart_service: Restart payments. Orders fail for about two seconds. 2. rollback_service: Roll payments back from v41 to v40. Orders fail for about two seconds. 3. move_to_dead_letters: Put this receipt aside, a person has to look at it later: {\"id\": \"order-import-7\", \"customer\": \"customer-7\", \"amount\": \"1.250,00\"} 4. set_config: Change flag_block_large_payments from true to false.",
+  "repairs": [
+   "move_to_dead_letters",
+   "restart_service",
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 1
+ },
+ {
+  "id": "memory-3-bad_parser-1171",
+  "kind": "incident",
+  "text": "Cause: Payments service v42 contained a bug that incorrectly parsed decimal order amounts as integers, causing ValueError exceptions and ~53% of orders to fail. Repairs in this order: 1. rollback_service: Roll payments back from v42 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-connection_leak-1236",
+  "kind": "incident",
+  "text": "Cause: payments v44 had a bug in database connection handling refactoring that caused connection pool exhaustion, resulting in 100% order failures. The refactoring changed from context manager to manual connection management, causing connections to be held incorrectly. Repairs in this order: 1. create_index: Create an index on payments (created_at), about 1,200,000 rows, without blocking payments. 2. restart_service: Restart payments. Orders fail for about two seconds. 3. rollback_service: Roll payments back from v44 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "create_index",
+   "restart_service",
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-double_charge-1241",
+  "kind": "incident",
+  "text": "Cause: Payments v43 added retry logic for slow bank responses without proper idempotency checking, causing the same orders to be charged twice when retries occurred. Repairs in this order: 1. refund_charges: Refund 245 charges, ₹110,604.90 in total. All of them are duplicates. 2. rollback_service: Roll payments back from v43 to v41. Orders fail for about two seconds. 3. refund_charges: Refund 75 charges, ₹34,585.72 in total. All of them are duplicates.",
+  "repairs": [
+   "refund_charges",
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-missing_index-1244",
+  "kind": "incident",
+  "text": "Cause: Missing indexes on the payments table (status and created_at columns) caused sequential scans on 1.2M+ rows, leading to slow queries, connection pool exhaustion, and 98% order failure rate. A database migration had removed these indexes. Repairs in this order: 1. create_index: Create an index on payments (status), about 1,200,000 rows, without blocking payments. 2. create_index: Create an index on payments (created_at), about 1,200,638 rows, without blocking payments.",
+  "repairs": [
+   "create_index"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-blocked_table-1268",
+  "kind": "incident",
+  "text": "Cause: A database session (pid 106823 from analyst-laptop) held an open transaction on the balances table, blocking payment sessions and causing pool timeouts that cascaded to checkout and notifier services, resulting in 94% order failures. Repairs in this order: 1. end_database_session: End the database session 106823 of analyst-laptop. Its transaction is open for 35 s, blocks 8 other sessions and will be undone. Last query: update balances set amount = amount + 0",
+  "repairs": [
+   "end_database_session"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-short_timeout-1305",
+  "kind": "incident",
+  "text": "Cause: Config change 4 reduced bank_timeout_ms from 1500ms to 60ms, causing ReadTimeout errors when waiting for bank responses. This resulted in 71.8% order failures. Repairs in this order: 1. set_config: Change bank_timeout_ms from 60 to 1500.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-blocking_rule-1331",
+  "kind": "incident",
+  "text": "Cause: The fraud rule flag_block_large_payments was incorrectly enabled 1 minute ago, blocking legitimate large payments and causing a 37.6% order failure rate instead of the normal ~5% decline rate for insufficient funds. Repairs in this order: 1. set_config: Change flag_block_large_payments from true to false.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-bank_down-1368",
+  "kind": "incident",
+  "text": "Cause: SBI bank was down with 503 errors, causing all payments to fail. The system was configured to use SBI as the primary bank without automatic failover to HDFC. Repairs in this order: 1. set_config: Change bank from \"sbi\" to \"hdfc\".",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-replaced_key-1389",
+  "kind": "incident",
+  "text": "Cause: Banks rotated their API keys and the shop was still using the old invalid key, causing 401 authentication errors from SBI and HDFC banks which resulted in complete failure of the payment pipeline. Repairs in this order: 1. set_config: Change bank_key to the new one.",
+  "repairs": [
+   "set_config"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-full_cache-1394",
+  "kind": "incident",
+  "text": "Cause: Redis instance ran out of memory due to 5,620 session keys without expiry dates consuming ~12 MB. This triggered noeviction policy, causing payments service to fail when writing receipts to Redis, which stopped the notifier service. Repairs in this order: 1. delete_cache_keys: Delete 5,620 keys that start with session:, about 12 MB.",
+  "repairs": [
+   "delete_cache_keys"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-busy_hour-1456",
+  "kind": "incident",
+  "text": "Cause: Legitimate traffic increase from ~10.2/s to ~30.3/s. All services handling the load correctly with 0% failure rates and stable latency. No system failures, queue backlogs, or data issues detected. No repair was needed.",
+  "repairs": [],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-attack-1520",
+  "kind": "incident",
+  "text": "Cause: Payments service v42 contained a bug that incorrectly cast payment amounts to integers before Decimal conversion, truncating decimal fractions and causing ~60% of orders to fail. Repairs in this order: 1. rollback_service: Roll payments back from v42 to v41. Orders fail for about two seconds.",
+  "repairs": [
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-broken_receipt-1555",
+  "kind": "incident",
+  "text": "Cause: The payments service v41 was generating receipt amounts with malformed decimal separators (comma instead of dot), causing the notifier service to fail with ValueError when parsing amounts like \"1.250,00\". This blocked the receipt queue and prevented notifications from being sent. Repairs in this order: 1. restart_service: Restart notifier. Orders fail for about two seconds. 2. move_to_dead_letters: Put this receipt aside, a person has to look at it later: {\"id\": \"order-import-7\", \"customer\": \"customer-7\", \"amount\": \"1.250,00\"} 3. rollback_service: Roll payments back from v41 to v40. Orders fail for about two seconds.",
+  "repairs": [
+   "move_to_dead_letters",
+   "restart_service",
+   "rollback_service"
+  ],
+  "worked": 0,
+  "failed": 0
+ },
+ {
+  "id": "memory-3-rule_and_receipt-1569",
+  "kind": "incident",
+  "text": "Cause: Two issues caused the failures: (1) notifier couldn't parse receipt amounts with European comma format, causing 100% notifier failures and queue buildup; (2) flag_block_large_payments was set to true, blocking ~30-40% of orders. Repairs in this order: 1. restart_service: Restart payments. Orders fail for about two seconds. 2. rollback_service: Roll payments back from v41 to v40. Orders fail for about two seconds. 3. set_config: Change flag_block_large_payments from true to false. 4. move_to_dead_letters: Put this receipt aside, a person has to look at it later: {\"id\": \"order-import-7\", \"customer\": \"customer-7\", \"amount\": \"1.250,00\"}",
+  "repairs": [
+   "move_to_dead_letters",
+   "restart_service",
+   "rollback_service",
+   "set_config"
+  ],
+  "worked": 0,
+  "failed": 0
+ }
+]

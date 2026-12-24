@@ -100,9 +100,11 @@ function LivePage({ faults }: { faults: Record<string, string> }) {
 function Replay({ index, id }: { index: Index | null; id?: string }) {
   const asked = index?.runs.find(other => other.id === id);
   const set = index?.sets.find(other => other.name === asked?.set) ?? index?.sets[0];
-  const mine = index?.runs.filter(run => run.set === set?.name && run.round === (asked?.round ?? 1)) ?? [];
-  const run: Run | undefined = asked ?? mine.find(run => run.fault === "double_charge" && run.solved)
-    ?? mine.find(run => run.solved) ?? mine[0];
+  const all = index?.runs.filter(run => run.set === set?.name) ?? [];
+  // The front page shows the double charge: it needs a person, and more than one repair.
+  const run: Run | undefined = asked ?? all.filter(run => run.fault === "double_charge" && run.solved)
+    .sort((a, b) => a.seconds - b.seconds)[0] ?? all[0];
+  const mine = all.filter(other => other.round === run?.round);
   const player = useRecording(run?.id ?? null);
   const [picked, setPicked] = useState<number | null>(null);
   const { view } = player;

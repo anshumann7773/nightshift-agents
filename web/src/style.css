@@ -171,10 +171,19 @@ details pre { font: 12.5px/1.55 var(--mono); background: var(--sheet); margin: 6
 .memories small { color: var(--ink-2); font-size: 14px; }
 .memories .advice p { font-weight: 600; }
 
+.failures h2 { font-size: 26px; letter-spacing: -0.02em; margin-bottom: 10px; }
+.failures ul { list-style: none; }
+.failures li { padding: 10px 0; border-top: 1px solid var(--line); }
+.failures a { font-weight: 600; color: inherit; }
+.failures span { display: block; font-size: 15px; color: var(--ink-2); }
+.memories ol { padding: 4px 0 4px 20px; color: var(--ink-2); }
+.memories ol li { padding: 0; border: 0; }
+.text .line + .line { margin-top: 10px; }
+
 @media (max-width: 900px) {
   .wide { width: calc(100% - 32px); }
   .top { padding-inline: 16px; gap: 6px 10px; justify-content: space-between; flex-wrap: wrap; }
-  .top p { order: 1; width: 100%; font-size: 14px; }
+  .top p { order: 1; width: 100%; font-size: 14px; padding-bottom: 10px; }
   .top nav { gap: 15px; font-size: 15px; }
   .stage { padding-top: 26px; }
   .columns { grid-template-columns: minmax(0, 1fr); gap: 30px; }
@@ -186,8 +195,14 @@ details pre { font: 12.5px/1.55 var(--mono); background: var(--sheet); margin: 6
   .player .note { margin-left: 0; }
 }
 
-.failures h2 { font-size: 26px; letter-spacing: -0.02em; margin-bottom: 10px; }
-.failures ul { list-style: none; }
-.failures li { padding: 10px 0; border-top: 1px solid var(--line); }
-.failures a { font-weight: 600; color: inherit; }
-.failures span { display: block; font-size: 15px; color: var(--ink-2); }
+@media (max-width: 600px) {
+  .results th, .results td { padding-right: 12px; }
+  .results thead th { min-width: 96px; font-size: 16px; }
+  .results tbody th { min-width: 116px; font-size: 15px; }
+  .results .sum b { font-size: 26px; }
+  .marks { flex-wrap: nowrap; }
+  .marks a { width: 26px; padding: 1px 0; text-align: center; }
+  .marks span { display: none; }
+  .marks .good::before { content: "✓"; }
+  .marks .bad::before { content: "✕"; }
+}

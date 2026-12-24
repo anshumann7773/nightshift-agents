@@ -140,7 +140,7 @@ export function Score({ view, onSeek, onPick }: {
           const [rate, failed] = sample.services.customers ?? [0, 0];
           const all = (rate ?? 0) / most * (CURVE - 6), lost = all * (failed ?? 0) / 100;
           return <g key={sample.time}>
-            <rect x={x(sample.time)} y={CURVE - all} width={bar} height={all - lost} className="fine" />
+            <rect x={x(sample.time)} y={CURVE - all} width={bar} height={Math.max(0, all - lost)} className="fine" />
             <rect x={x(sample.time)} y={CURVE - lost} width={bar} height={lost} className="lost" />
             <rect x={x(sample.time)} y={CURVE + 3} width={bar + 0.7} height={4}
                   className={sample.alarms.length ? "alarm" : "calm"} />

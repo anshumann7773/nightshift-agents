@@ -14,7 +14,7 @@ from shop.faults import FAULTS  # noqa: E402
 SETS = {
     "team": ("Team", "a lead and four specialists"),
     "single": ("Single agent", "one agent with all tools"),
-    "memory": ("Team, second time", "remembers the first time"),
+    "memory": ("Team with memory", "has seen each fault before"),
 }
 TARGET = ROOT / "web" / "public" / "recordings"
 
@@ -30,6 +30,23 @@ def why(result: dict) -> str:
     return "; ".join(problems)
 
 
+def repairs(result: dict) -> list[str]:
+    """The repairs that helped, like the team counts them."""
+    events = result["events"]
+    names = [event["data"]["repair"] for event in events if event["kind"] == "repaired"]
+    worked = [event["data"]["worked"] for event in events if event["kind"] == "verified"]
+    return sorted({name for index, name in enumerate(names) if worked[index] or index < len(names) - 1})
+
+
+def count(memories: list[dict], result: dict) -> None:
+    """Did the memories that the team got to see lead to the repair that helped?"""
+    shown = {memory["text"] for memory in result["events"][0]["data"]["memories"]}
+    if result["said"] != "handed_over":
+        for memory in memories:
+            if memory["text"] in shown:
+                memory["worked" if memory["repairs"] == repairs(result) else "failed"] += 1
+
+
 def main() -> None:
     TARGET.mkdir(parents=True, exist_ok=True)
     for old in TARGET.glob("*.json"):
@@ -40,10 +57,13 @@ def main() -> None:
         for line in file.read_text().splitlines() if file.exists() else []:
             result = json.loads(line)
             run_id = f"{name}-{result['round']}-{result['fault']}"
-            if name == "memory" and result["round"] == 1:
+            if name == "memory":
+                count(memories, result)
                 memories += [{"id": f"{run_id}-{event['number']}", "kind": "incident", "text": event["data"]["text"],
-                              "worked": 0, "failed": 0} for event in result["events"] if event["kind"] == "saved"]
-                continue
+                              "repairs": repairs(result), "worked": 0, "failed": 0}
+                             for event in result["events"] if event["kind"] == "saved"]
+                if result["round"] == 1:
+                    continue  # there was nothing to remember yet
             runs.append({"id": run_id, "set": name, "fault": result["fault"], "round": result["round"],
                          "model": result["model"], "solved": result["solved"], "said": result["said"],
                          "why": why(result), "seconds": result["seconds"],

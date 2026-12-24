@@ -19,7 +19,29 @@ Risky repairs wait for your yes.
 
 ## Does it work?
 
-The measurements are still running. The numbers follow.
+Every fault really breaks the shop, and afterwards the shop itself is measured: do orders go through, is the cause gone,
+did anything get lost? A needless change that is left behind also counts as failed. The model is Qwen3.5 9B, an open
+model that runs on one small GPU.
+
+| | Solved | Typical time | Typical tokens |
+| --- | --- | --- | --- |
+| Team: a lead and four specialists | 35 of 42 | 2:58 min | 26k |
+| One agent with all tools | 35 of 42 | 1:33 min | 22k |
+| Team that has seen each fault before | 26 of 28 | 2:46 min | 21k |
+
+What the runs show:
+
+- **More agents are not better here.** One agent solves as many incidents as the team, in half the time. But when it
+  fails, it is less honest: in 6 of its 7 failed runs it said that everything was repaired. The team said so in 2 of 7
+  and handed the other 5 to a person.
+- **Memory helps if it finds the right memory.** The first version compared alarms with vectors only and often showed the
+  team a wrong incident, which cost twice as many tokens. Now equal error lines count too.
+- **The dropped database index is the hardest fault**, solved in 1 of 8 runs. The agents create an index, but not the one
+  that was dropped. If the alarms stop anyway, the team even remembers the wrong repair.
+
+The prompts and tools were improved with trial runs on the same faults, so new faults would be harder. 42 runs are also
+few, so a difference of a few runs can be luck. [Watch every run](https://anshumann7773.github.io/nightshift-agents/#/results),
+also the failed ones.
 
 ## Run it
 
