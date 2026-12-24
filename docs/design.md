@@ -45,9 +45,10 @@ A step can therefore run twice, so each step has to be harmless the second time:
 - Every repair has an id. The shop remembers finished ids and returns the old answer.
 - Every event has a key that is unique in its incident.
 - The first answer of a person counts. A second click changes nothing.
+- A memory counts each incident once, and an incident is marked as closed only after everything else is saved.
 
-`tests/test_team.py` kills the team at four moments and checks that the repair ran exactly once and that no answer of a
-model was paid for twice.
+`tests/test_team.py` kills the team at seven moments. It checks that the repair ran exactly once, that no answer of a
+model was paid for twice, and that nothing is missing from the memory.
 
 ## Memory
 
@@ -66,3 +67,4 @@ before it uses it, because the same symptom can have another cause.
 - The person in the measurements is a script that approves every repair the rules let through. A real person would stop
   some of the bad ones.
 - One worker handles one incident at a time, and the pager opens one incident at a time.
+- There is no login. Docker opens the website only to your own computer, and it should stay that way.
