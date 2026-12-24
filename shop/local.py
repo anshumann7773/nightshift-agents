@@ -56,9 +56,10 @@ class LocalShop:
     def post(self, path: str, body: dict | None = None) -> dict:
         return self.http.post(path, json=body or {}).raise_for_status().json()
 
-    def break_it(self, fault: str) -> list[str]:
+    def break_it(self, fault: str, reset: bool = True) -> list[str]:
         """Inject a fault and wait until an alarm rings."""
-        self.post("/reset")
+        if reset:
+            self.post("/reset")
         self.post(f"/break/{fault}")
         self.wait_until(lambda: self.get("/health")["alarms"], 45)
         time.sleep(12)

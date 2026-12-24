@@ -13,6 +13,7 @@ service redis-server start
 CONF=$(ls -d /etc/postgresql/*/main)
 sed -i 's/^port = .*/port = 5433/; s/^max_connections = .*/max_connections = 300/; s/^#fsync = on/fsync = off/' "$CONF/postgresql.conf"
 echo "host all all 127.0.0.1/32 trust" > "$CONF/pg_hba.conf"
+echo "host all all ::1/128 trust" >> "$CONF/pg_hba.conf"
 echo "local all all trust" >> "$CONF/pg_hba.conf"
 service postgresql restart
 
@@ -26,8 +27,9 @@ export MAMBA_ROOT_PREFIX="$WORK/mamba" CONDA_OVERRIDE_CUDA=12.9
 [ -f "$WORK/$(basename "$MODEL")" ] || curl -sL -o "$WORK/$(basename "$MODEL")" \
     "https://huggingface.co/$(dirname "$MODEL")/resolve/main/$(basename "$MODEL")"
 
-nohup "$WORK/mamba/envs/llama/bin/llama-server" -m "$WORK/$(basename "$MODEL")" --port 8080 --jinja \
-    -ngl 99 -fa on -c 98304 -np 6 --reasoning-budget 0 > "$WORK/llama.log" 2>&1 &
-for _ in $(seq 120); do curl -sf localhost:8080/health > /dev/null && break; sleep 1; done
-curl -s localhost:8080/health
-echo " ready. Use NIGHTSHIFT_LEAD_MODEL=local:$(basename "$MODEL" .gguf)@http://localhost:8080/v1"
+# not port 8080, Colab uses that itself
+nohup "$WORK/mamba/envs/llama/bin/llama-server" -m "$WORK/$(basename "$MODEL")" --port 8090 --jinja \
+    -ngl 99 -fa on -c 163840 -np 5 --reasoning-budget 0 > "$WORK/llama.log" 2>&1 &
+for _ in $(seq 120); do curl -sf localhost:8090/health > /dev/null && break; sleep 1; done
+curl -s localhost:8090/health
+echo " ready. Use NIGHTSHIFT_LEAD_MODEL=local:$(basename "$MODEL" .gguf)@http://localhost:8090/v1"

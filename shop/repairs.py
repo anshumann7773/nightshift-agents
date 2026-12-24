@@ -56,7 +56,11 @@ async def rollback_service(shop, service: str, version: int) -> Plan:
     async def work() -> str:
         await shop.deploy(service, version)
         return f"{service} runs v{version} now"
-    return Plan(f"Roll {service} back from v{now} to v{version}. Orders fail for about two seconds.",
+    text = f"Roll {service} back from v{now} to v{version}. Orders fail for about two seconds."
+    if not any(change.get("service") == service and version in (change["old"], change["new"])
+               for change in shop.changes):
+        text += f" Careful: v{version} never ran in this shop, see recent_changes."
+    return Plan(text,
                 {"service": service, "from": now, "to": version}, work)
 
 

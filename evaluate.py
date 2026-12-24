@@ -12,11 +12,14 @@ import asyncio
 import json
 import queue
 import tempfile
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import httpx
+import openai
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from agents import settings
@@ -28,55 +31,56 @@ from agents.work import advance
 from shop.faults import FAULTS
 from shop.local import SERVER, LocalShop
 
-RESULTS = Path("results")
+RESULTS = Path("run/results")
 SECONDS = 1800
 
 
-def person(question: dict) -> dict:
+def person(question: dict, fault: str) -> dict:
     if question["kind"] == "approval":
         return {"decision": "approve"}
     if question["data"].get("stuck"):
         return {"text": ""}
-    if "key" in question["data"]["question"].lower():
+    if fault == "replaced_key" and "key" in question["data"]["question"].lower():
         return {"text": "The bank sent us a new key: key-2026-b"}
     return {"text": "I don't know more than you do. Decide yourself."}
 
 
-async def watch(shop: ShopClient, samples: list, start: float) -> None:
+def watch(shop: LocalShop, samples: list, start: float, stop: threading.Event) -> None:
     """Measure the shop every two seconds, for the recordings on the website."""
-    while True:
+    http = httpx.Client(base_url=shop.url, timeout=10)
+    while not stop.wait(2):
         try:
-            health = await shop.health()
-            samples.append({"time": round(time.time() - start, 1), "alarms": health["alarms"],
-                            "waiting": health["receipts_waiting"], "twice": health["orders_charged_twice"],
-                            "services": {name: [numbers["per_second"], numbers["failed_percent"], numbers["p95_ms"]]
-                                         for name, numbers in health["services"].items()}})
-        except Exception:
-            pass
-        await asyncio.sleep(2)
+            health = http.get("/health").raise_for_status().json()
+        except httpx.HTTPError:
+            continue
+        samples.append({"time": round(time.time() - start, 1), "alarms": health["alarms"],
+                        "waiting": health["receipts_waiting"], "twice": health["orders_charged_twice"],
+                        "services": {name: [numbers["per_second"], numbers["failed_percent"], numbers["p95_ms"]]
+                                     for name, numbers in health["services"].items()}})
 
 
 async def run(fault: str, team: str, shop: LocalShop, url: str, memory_folder: Path | None) -> dict:
-    client = ShopClient(shop.url)
-    start, samples = time.time() - 12, []
+    client, start = ShopClient(shop.url), time.time()
     alarms = shop.get("/health")["alarms"]
     async with Store.open(url) as store:
         memory = Memory(store, memory_folder) if memory_folder else None
         agents = Team(store, memory, client, settings.LEAD_MODEL, settings.SPECIALIST_MODEL)
         incident_id = f"{fault}-{uuid.uuid4().hex[:6]}"
         await store.open_incident(incident_id, alarms, team, {"lead": settings.LEAD_MODEL})
-        watcher = asyncio.create_task(watch(client, samples, start))
         error = None
         try:
             async with asyncio.timeout(SECONDS):
                 while await advance(store, agents, incident_id, url) == "waiting":
                     question = await store.row(
                         "select * from questions where incident_id = %s and answer is null", incident_id)
-                    await store.answer(question["id"], person(question), "script")
-        except Exception as problem:
-            error = f"{type(problem).__name__}: {problem}"[:300]
+                    await store.answer(question["id"], person(question, fault), "script")
+        except TimeoutError:
+            error = "out of time"
+        except openai.BadRequestError as problem:  # above all: the conversation is too long for the model
+            error = str(problem)[:300]
+        finally:
+            await agents.disconnect()
         await asyncio.sleep(3)
-        watcher.cancel()
         incident, events = await store.incident(incident_id), await store.events(incident_id)
     truth = shop.get("/judge")
     questions = sum(event["kind"] in ("asked",) or event["data"].get("decision") == "ask" for event in events)
@@ -84,18 +88,16 @@ async def run(fault: str, team: str, shop: LocalShop, url: str, memory_folder: P
     expected = "nothing_broken" if not FAULTS[fault].fixes else "repaired"
     return {
         "fault": fault, "team": team, "solved": truth["repaired"] and not truth["damage"] and said == expected,
-        "said": said, "truth": truth, "error": error, "seconds": round(time.time() - start - 12),
-        "model_calls": sum(event["kind"] in ("thought", "reported", "looked") for event in events),
+        "said": said, "truth": truth, "error": error, "seconds": round(time.time() - start),
         "tokens_in": incident["tokens_in"], "tokens_out": incident["tokens_out"], "questions": questions,
         "cause": incident["cause"], "model": settings.LEAD_MODEL.split("@")[0].split(":", 1)[1],
-        "recording": {"start": start, "alarms": alarms, "events": events, "samples": samples,
-                      "incident": {key: incident[key] for key in ("id", "outcome", "cause", "summary")}},
+        "summary": incident["summary"], "events": events,
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", required=True, help="results are written to results/<name>.jsonl")
+    parser.add_argument("--name", required=True, help="results are written to run/results/<name>.jsonl")
     parser.add_argument("--team", choices=["team", "single"], default="team")
     parser.add_argument("--faults", nargs="*", default=list(FAULTS))
     parser.add_argument("--rounds", type=int, default=1)
@@ -118,10 +120,16 @@ def main() -> None:
     shops: queue.Queue[LocalShop] = queue.Queue()
 
     def job(fault: str, number: int) -> None:
-        shop = shops.get()
+        shop, samples, stop = shops.get(), [], threading.Event()
         try:
-            shop.break_it(fault)
-            result = {"round": number, **asyncio.run(run(fault, options.team, shop, url, folder))}
+            shop.post("/reset")
+            time.sleep(6)
+            start = time.time()
+            threading.Thread(target=watch, args=(shop, samples, start, stop), daemon=True).start()
+            time.sleep(12)
+            shop.break_it(fault, reset=False)
+            result = {"round": number, **asyncio.run(run(fault, options.team, shop, url, folder)),
+                      "start": start, "samples": samples}
             with open(file, "a") as output:
                 output.write(json.dumps(result, default=str) + "\n")
             print(f"round {number} {fault}: {'SOLVED' if result['solved'] else 'NOT SOLVED'} in {result['seconds']} s, "
@@ -130,6 +138,7 @@ def main() -> None:
         except Exception as problem:
             print(f"round {number} {fault}: could not be measured: {problem}", flush=True)
         finally:
+            stop.set()
             shops.put(shop)
 
     running = [LocalShop(number + 1) for number in range(options.shops)]

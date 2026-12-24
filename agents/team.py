@@ -90,6 +90,11 @@ class Team:
         self.specialist_model = connect(specialist_model) if isinstance(specialist_model, str) else specialist_model
         self.patience = patience  # tests use a smaller number to wait less
 
+    async def disconnect(self) -> None:
+        """Close the connections to the models."""
+        await self.lead_model.close()
+        await self.specialist_model.close()
+
     # Opening an incident
 
     async def open_incident(self, state: State) -> dict:

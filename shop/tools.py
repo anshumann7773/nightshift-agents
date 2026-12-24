@@ -79,6 +79,7 @@ async def database_sessions(shop) -> str:
             "select pid, application_name, state, round(extract(epoch from now() - xact_start)), wait_event_type,"
             " pg_blocking_pids(pid), left(query, 120) from pg_stat_activity"
             " where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend'"
+            " and usename <> 'shop_reader'"  # the agents themselves
             " order by xact_start nulls last limit 25")
         rows = await cursor.fetchall()
     lines = []

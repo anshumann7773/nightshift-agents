@@ -27,7 +27,14 @@ class Reply:
         return {**message, "raw": self.raw} if self.raw else message
 
 
-class AnthropicModel:
+class Model:
+    client: object
+
+    async def close(self) -> None:
+        await self.client.close()
+
+
+class AnthropicModel(Model):
     """Claude. Its thinking blocks have to be sent back unchanged, that is what raw is for."""
 
     def __init__(self, name: str):
@@ -73,7 +80,7 @@ class AnthropicModel:
                      usage.output_tokens, raw if finished else None)
 
 
-class OpenAIModel:
+class OpenAIModel(Model):
     """GPT, and every server that speaks the same language: llama.cpp, Ollama, vLLM."""
 
     def __init__(self, name: str, address: str | None = None):

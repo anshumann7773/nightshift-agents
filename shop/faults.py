@@ -77,6 +77,8 @@ async def full_cache(shop) -> None:
             number += 1
     except Exception:
         pass
+    # A little below what is used, so that a freed buffer doesn't let some receipts through.
+    await shop.redis.config_set("maxmemory", (await shop.redis.info("memory"))["used_memory"] - 300_000)
     # Take the last bit of room too.
     while True:
         try:

@@ -30,7 +30,10 @@ def work_on(incident_id: str) -> None:
     async def run() -> None:
         async with Store.open() as store:
             team = Team(store, Memory(store), ShopClient(), settings.LEAD_MODEL, settings.SPECIALIST_MODEL)
-            status = await advance(store, team, incident_id)
+            try:
+                status = await advance(store, team, incident_id)
+            finally:
+                await team.disconnect()
             if status == "waiting":
                 await call_a_person(store, incident_id)
     asyncio.run(run())
