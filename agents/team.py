@@ -158,9 +158,8 @@ class Team:
         for call in state["messages"][-1]["calls"]:
             text = answers.get(call["id"])
             if text is None:
-                known = answers or call["name"] in ("delegate",)
                 text = ("Not done, because looking and repairing happen one after the other. Call it again if you still "
-                        "want it.") if known else f"ERROR: there is no tool {call['name']}, or its arguments are wrong."
+                        "want it.") if answers else f"ERROR: there is no tool {call['name']}, or its arguments are wrong."
             messages.append({"role": "tool", "id": call["id"], "text": text})
         return {"messages": messages, "results": []}
 
@@ -279,12 +278,12 @@ class Team:
 
     async def verify(self, state: State) -> Command:
         """Measure if the repair helped. It has to stay good for a while, because some faults come back."""
-        proposal, quiet = state["proposal"], 0
+        proposal, quiet, samples = state["proposal"], 0, 0
         await asyncio.sleep(11 * self.patience)  # the numbers cover the last ten seconds
-        for _ in range(8):
+        while True:
             alarms = (await self.shop.health())["alarms"]
-            quiet = 0 if alarms else quiet + 1
-            if quiet == 4:
+            quiet, samples = 0 if alarms else quiet + 1, samples + 1
+            if quiet == 4 or (alarms and samples >= 8):
                 break
             await asyncio.sleep(4 * self.patience)
         await self.store.record(state["incident_id"], f"verify-{proposal['id']}", "system", "verified",
