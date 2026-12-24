@@ -10,6 +10,7 @@ permissions: {contents: read, pages: write, id-token: write}
 
 jobs:
   publish:
+    if: ${{ !github.event.repository.private }}  # Pages needs a public repository
     runs-on: ubuntu-latest
     environment: {name: github-pages, url: "${{ steps.pages.outputs.page_url }}"}
     steps:
