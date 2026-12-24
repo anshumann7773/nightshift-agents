@@ -17,10 +17,13 @@ export function useLive(active: boolean) {
   const [incident, setIncident] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const shown = useRef<string | null>(null);
+  const asked = useRef(0), newest = useRef(0);
 
   const load = useCallback(async (id: string) => {
+    const order = ++asked.current;
     const data = await get(`incidents/${id}`);
-    if (shown.current !== id) return;
+    if (shown.current !== id || order < newest.current) return;  // a slow answer must not hide a newer one
+    newest.current = order;
     setEvents(data.events);
     setQuestion(data.question);
   }, []);

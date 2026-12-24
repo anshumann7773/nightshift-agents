@@ -30,7 +30,8 @@ export function App() {
   const [index, setIndex] = useState<Index | null>(null);
 
   useEffect(() => {
-    fetch("api/faults").then(answer => answer.ok ? answer.json() : Promise.reject())
+    if (import.meta.env.VITE_ONLY_RECORDINGS) setLive(false);  // the public demo has no server
+    else fetch("api/faults").then(answer => answer.ok ? answer.json() : Promise.reject())
       .then(names => { setFaults(names); setLive(true); }).catch(() => setLive(false));
     fetch("recordings/index.json").then(answer => answer.json()).then(setIndex).catch(() => setIndex(null));
   }, []);
@@ -66,6 +67,13 @@ function Stage({ view, children, onSeek, onPick }: {
   </section>;
 }
 
+/** The question of the team can be below the edge of the screen. This button leads to it. */
+const Answer = () => <button className="yes" onClick={() => {
+  const desk = document.querySelector<HTMLElement>(".desk");
+  desk?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  desk?.querySelector<HTMLElement>("button, textarea")?.focus({ preventScroll: true });
+}}>Answer the team</button>;
+
 function LivePage({ faults }: { faults: Record<string, string> }) {
   const live = useLive(true);
   const [picked, setPicked] = useState<number | null>(null);
@@ -75,6 +83,7 @@ function LivePage({ faults }: { faults: Record<string, string> }) {
   const attempt = (action: Promise<unknown>) => { setProblem(""); action.catch(error => setProblem(error.message)); };
   return <main>
     <Stage view={live.view} onPick={setPicked}>
+      {live.view.question && <div className="player"><Answer /></div>}
       {!live.online && <p className="problem">The shop does not answer. It may be restarting.</p>}
     </Stage>
     <div className="wide columns">
@@ -113,8 +122,8 @@ function Replay({ index, id }: { index: Index | null; id?: string }) {
   return <main>
     {view ? <Stage view={view} onSeek={player.seek} onPick={setPicked}>
       <div className="player">
-        <button className="yes" onClick={() => player.ended ? (player.seek(view.start), player.setPlaying(true)) : player.setPlaying(!player.playing)}>
-          {player.ended ? "Play again" : player.playing ? "Pause" : "Play"}</button>
+        {view.question ? <Answer /> : <button className="yes" onClick={() => player.ended ? (player.seek(view.start), player.setPlaying(true)) : player.setPlaying(!player.playing)}>
+          {player.ended ? "Play again" : player.playing ? "Pause" : "Play"}</button>}
         <div role="group" aria-label="Speed">{[1, 8, 30].map(speed =>
           <button key={speed} aria-pressed={player.speed === speed} onClick={() => player.setSpeed(speed)}>{speed}×</button>)}</div>
         <span>{view.now < view.alarm ? "The alarm starts to ring" : `${clock(view.now - view.alarm)} after the alarm`}</span>

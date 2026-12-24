@@ -19,6 +19,7 @@ jobs:
         with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci && npm run build
         working-directory: web
+        env: {VITE_ONLY_RECORDINGS: "1"}
       - uses: actions/upload-pages-artifact@v5
         with: {path: web/dist}
       - uses: actions/deploy-pages@v5
