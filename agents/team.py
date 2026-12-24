@@ -16,7 +16,7 @@ from langgraph.types import Command, Send, interrupt
 from agents import policy, prompts
 from agents.memory import Memory
 from agents.models import connect
-from agents.settings import MAX_LEAD_TURNS, MAX_SPECIALIST_TURNS, MAX_TOKENS
+from agents.settings import MAX_LEAD_TURNS, MAX_SINGLE_TURNS, MAX_SPECIALIST_TURNS, MAX_TOKENS
 from agents.shop_client import ShopClient
 from agents.store import Store
 
@@ -109,7 +109,8 @@ class Team:
         await self.store.record(incident["id"], "opened", "system", "opened", team=state["team"],
                                 alarms=incident["alarms"], text=text, memories=known)
         return {"messages": [{"role": "user", "text": text}], "symptoms": symptoms, "turn": 0, "proposals": 0,
-                "memories": [memory["id"] for memory in memories], "turn_limit": MAX_LEAD_TURNS}
+                "memories": [memory["id"] for memory in memories],
+                "turn_limit": MAX_SINGLE_TURNS if state["team"] == "single" else MAX_LEAD_TURNS}
 
     # The lead
 
