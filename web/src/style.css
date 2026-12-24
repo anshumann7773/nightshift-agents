@@ -1,0 +1,185 @@
+:root {
+  --night: #1a2350;      /* the sky outside while the shop is broken */
+  --night-2: #2a3670;
+  --day: #dfe7f2;        /* the desk */
+  --sheet: #ffffff;
+  --ink: #161c38;
+  --ink-2: #535c7e;
+  --line: #c3cee0;
+  --lamp: #ffb020;       /* a person is needed */
+  --lost: #ff5a4e;
+  --lost-ink: #c02b22;
+  --good: #3fc6a0;
+  --good-ink: #0b7257;
+  --mono: "Spline Sans Mono Variable", ui-monospace, monospace;
+  font-family: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--day);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; }
+button, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+
+.wide { width: min(1240px, 100% - 40px); margin-inline: auto; }
+
+.top { background: var(--night); color: #fff; display: flex; align-items: baseline; gap: 36px;
+  padding: 18px max(20px, (100% - 1240px) / 2) 0; }
+.logo { font-weight: 800; font-size: 19px; text-decoration: none; letter-spacing: -0.01em; }
+.top nav { display: flex; gap: 24px; }
+.top nav a { text-decoration: none; color: #b9c3ea; padding-bottom: 4px; border-bottom: 2px solid transparent; }
+.top nav a:hover { color: #fff; }
+.top nav a[aria-current] { color: #fff; border-color: var(--lamp); }
+
+/* The stage: what happens, as a score with one line for each player */
+.stage { background: var(--night); color: #fff; padding: 32px 0 24px; }
+.stage.loading { height: 560px; }
+.stage h1 { font-size: clamp(32px, 5.2vw, 62px); line-height: 1.02; font-weight: 750; letter-spacing: -0.035em; }
+.stage.alarm h1 { color: #ff8a80; }
+.line { font-size: 18px; max-width: 68ch; }
+.stage .line { color: #cbd3f2; margin: 10px 0 16px; height: 3em; overflow: hidden; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+.score svg { display: block; }
+.score .seekable { cursor: col-resize; touch-action: pan-y; }
+.score text { font-family: inherit; fill: #cbd3f2; }
+.lane-name { font-size: 13.5px; font-weight: 550; }
+.lane-note, .tick { font-size: 11.5px; fill: #8f9bcd !important; }
+.grid { stroke: #2b376f; }
+.lane { stroke: #35427f; }
+.now { stroke: #fff; stroke-width: 1.5; }
+.fine { fill: #8ea0e6; }
+.lost { fill: var(--lost); }
+.calm { fill: #35427f; }
+rect.alarm { fill: var(--lost); }
+.block { cursor: pointer; }
+.block.think { fill: #dfe6ff; }
+.block.work { fill: #7386dc; }
+.block.wait { fill: var(--lamp); }
+.block.repair { fill: #a9b5ea; }
+.block.good { fill: var(--good); }
+.block.bad { fill: var(--lost); }
+.look { fill: #dfe6ff; pointer-events: none; }
+.mark { cursor: pointer; stroke: var(--night); stroke-width: 1.5; }
+.mark.alone { fill: var(--good); }
+.mark.ask { fill: var(--lamp); }
+.mark.never { fill: var(--lost); }
+@media (prefers-reduced-motion: no-preference) {
+  .block.running { animation: breathe 1.6s ease-in-out infinite alternate; }
+  @keyframes breathe { to { opacity: 0.55; } }
+}
+
+.player { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; color: #cbd3f2; }
+.player button { border: 0; background: var(--night-2); color: #fff; padding: 7px 14px; cursor: pointer; border-radius: 4px; }
+.player [role=group] { display: flex; gap: 2px; }
+.player [aria-pressed=true] { background: #fff; color: var(--night); }
+.player button.yes { background: var(--lamp); color: var(--ink); font-weight: 650; min-width: 96px; }
+.player .note { margin-left: auto; font-size: 14px; color: #9aa6d6; }
+
+/* The desk below: the log on the left, everything a person can do on the right */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 44px; padding: 34px 0 60px; }
+aside { display: grid; gap: 34px; align-content: start; }
+aside h2 { font-size: 18px; letter-spacing: -0.01em; margin-bottom: 6px; }
+.empty { color: var(--ink-2); padding: 8px 0; }
+
+.log { height: 720px; overflow-y: auto; position: relative; overscroll-behavior: contain; padding-right: 14px; }
+.log li { display: grid; grid-template-columns: 44px 88px minmax(0, 1fr); padding: 13px 6px; border-top: 1px solid var(--line); }
+.log li:first-child, .log li.same { border-top: 0; }
+.log li.same, .log li.looked { padding-block: 3px; }
+.log li.looked:not(.same) { padding-top: 13px; }
+.log time { color: var(--ink-2); font-size: 13.5px; line-height: 24px; }
+.log .who { font-weight: 700; }
+.log .what { max-width: 72ch; overflow-wrap: anywhere; white-space: pre-line; }
+.log .what p + p { margin-top: 6px; }
+.log .task b { font-weight: 650; }
+.log .lead .what > p:first-child { font-size: 17px; }
+.log .verdict { font-weight: 550; }
+.log .verdict.ask { color: #8a5200; }
+.log .verdict.never, .log .impossible .what, .log .failed .what { color: var(--lost-ink); }
+.log .verdict.alone, .log .verified .what { color: var(--good-ink); }
+.remembered { border-left: 3px solid var(--good); padding-left: 14px; margin: 8px 0; }
+code { font: 0.88em var(--mono); }
+details summary { cursor: pointer; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details[open] summary { white-space: normal; }
+details summary:hover { color: var(--ink); }
+details[open] summary { color: var(--ink); }
+details pre { font: 12.5px/1.55 var(--mono); background: var(--sheet); margin: 6px 0 10px; padding: 12px 14px; white-space: pre-wrap;
+  overflow-wrap: anywhere; max-height: 340px; overflow: auto; }
+
+.desk { background: var(--lamp); padding: 20px 22px 22px; display: grid; gap: 14px; border-radius: 4px; }
+.desk h2 { margin: 0; }
+.desk .plan { font-size: 20px; line-height: 1.32; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.desk .money { font-weight: 650; }
+.desk details summary { color: var(--ink); }
+.desk details p { padding-top: 6px; white-space: pre-line; }
+.desk form { display: grid; gap: 12px; }
+.desk label { display: grid; gap: 6px; }
+.desk .check { display: flex; align-items: center; gap: 8px; }
+.desk textarea, .desk input:not([type=checkbox]) { width: 100%; border: 0; border-radius: 3px; padding: 9px 11px; background: #fff; }
+.buttons { display: flex; gap: 8px; }
+.desk button { border: 1.5px solid var(--ink); background: none; border-radius: 4px; padding: 9px 16px; cursor: pointer; font-weight: 600; }
+.desk button.yes { background: var(--ink); color: #fff; flex: 1; }
+.problem { color: var(--lost-ink); }
+.desk .problem { color: var(--ink); font-size: 15px; }
+.stage .problem { color: #ffb4ad; }
+
+.services table { width: 100%; border-collapse: collapse; }
+.services thead th { font-size: 13px; font-weight: 450; color: var(--ink-2); text-align: right; }
+.services tbody th { text-align: left; font-weight: 650; padding: 7px 0; }
+.services tbody tr { border-top: 1px solid var(--line); }
+.services td { text-align: right; }
+.services small { display: block; font-weight: 400; font-size: 13px; color: var(--ink-2); line-height: 1.2; }
+.services .bad th, .services .bad .failed, .services p.bad { color: var(--lost-ink); font-weight: 700; }
+.services .slow .slowest { color: var(--lost-ink); font-weight: 700; }
+.services .off { opacity: 0.55; }
+.services > p { margin-top: 10px; }
+
+.faults li + li { border-top: 1px solid var(--line); }
+.faults li button, .faults li a { display: flex; justify-content: space-between; width: 100%; text-align: left; border: 0; background: none;
+  padding: 7px 0; cursor: pointer; text-decoration: none; }
+.faults li :is(button, a):hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.faults li button:disabled { color: var(--ink-2); cursor: default; }
+.faults a[aria-current] { font-weight: 700; }
+.faults small { color: var(--lost-ink); font-size: 14px; }
+.faults > p { color: var(--ink-2); margin-bottom: 8px; }
+.plain { border: 1.5px solid var(--ink); border-radius: 4px; background: none; padding: 8px 14px; cursor: pointer; margin-top: 16px; }
+
+/* Results and memory */
+.text { padding: 46px 0 30px; }
+.text h1 { font-size: clamp(32px, 4.4vw, 52px); letter-spacing: -0.035em; line-height: 1.05; font-weight: 750; margin-bottom: 14px; }
+.scroll { overflow-x: auto; padding-bottom: 60px; }
+.results { border-collapse: collapse; width: 100%; }
+.results th, .results td { text-align: left; vertical-align: top; padding: 9px 22px 9px 0; border-top: 1px solid var(--line); }
+.results thead th { border: 0; font-size: 18px; vertical-align: bottom; min-width: 168px; }
+.results small { display: block; font-weight: 400; font-size: 14px; color: var(--ink-2); line-height: 1.35; }
+.results tbody th { font-weight: 500; min-width: 210px; }
+.results .sum th { font-weight: 700; }
+.results .sum b { font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; }
+.marks { display: flex; gap: 5px; flex-wrap: wrap; }
+.marks a { font-size: 14px; text-decoration: none; padding: 1px 9px; border-radius: 3px; color: #fff; background: var(--good-ink); }
+.marks a.bad { background: none; color: var(--lost-ink); box-shadow: inset 0 0 0 1.5px var(--lost-ink); }
+.marks a:hover { text-decoration: underline; }
+.memories { padding: 26px 0; max-width: 78ch; }
+.memories li { padding: 16px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.memories small { color: var(--ink-2); font-size: 14px; }
+.memories .advice p { font-weight: 600; }
+
+@media (max-width: 900px) {
+  .wide { width: calc(100% - 32px); }
+  .top { padding-inline: 16px; gap: 20px; justify-content: space-between; }
+  .top nav { gap: 15px; font-size: 15px; }
+  .stage { padding-top: 26px; }
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  aside { display: contents; }
+  .desk { order: -1; }
+  .log { height: auto; max-height: 70vh; }
+  .log li { grid-template-columns: 40px minmax(0, 1fr); }
+  .log .what { grid-column: 2; }
+  .player .note { margin-left: 0; }
+}

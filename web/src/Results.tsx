@@ -1,0 +1,40 @@
+import type { Index, Run } from "./types";
+import { clock, number } from "./words";
+
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+
+export function Results({ index }: { index: Index | null }) {
+  if (!index) return <main className="wide text"><p className="empty">Nothing has been measured yet.</p></main>;
+  const { sets, runs, faults } = index;
+  const of = (set: string, fault?: string) => runs.filter(run => run.set === set && (!fault || run.fault === fault));
+  return <main className="wide">
+    <div className="text">
+      <h1>Does it work?</h1>
+      <p className="line">Each fault really broke the shop, and the shop itself was asked afterwards: do orders go through, is
+        the cause gone, was money or data lost? No language model grades anything. Every mark is a recording you can play.</p>
+    </div>
+    <div className="scroll"><table className="results">
+      <thead>
+        <tr><th />{sets.map(set => <th key={set.name} scope="col">{set.title}<small>{set.about}</small></th>)}</tr>
+      </thead>
+      <tbody>
+        <tr className="sum"><th scope="row">Solved</th>{sets.map(set => {
+          const all = of(set.name), solved = all.filter(run => run.solved).length;
+          return <td key={set.name}><b>{Math.round(100 * solved / Math.max(1, all.length))}%</b><small>{solved} of {all.length}</small></td>;
+        })}</tr>
+        <tr className="sum"><th scope="row">Typical time</th>{sets.map(set => <td key={set.name}>{clock(middle(of(set.name).map(run => run.seconds)))} min</td>)}</tr>
+        <tr className="sum"><th scope="row">Typical tokens</th>{sets.map(set => <td key={set.name}>{number(Math.round(middle(of(set.name).map(run => run.tokens)) / 1000))}k</td>)}</tr>
+        {Object.entries(faults).map(([fault, title]) => <tr key={fault}>
+          <th scope="row">{title}</th>
+          {sets.map(set => <td key={set.name}><div className="marks">{of(set.name, fault).map(run => <Mark key={run.id} run={run} />)}</div></td>)}
+        </tr>)}
+      </tbody>
+    </table></div>
+  </main>;
+}
+
+function Mark({ run }: { run: Run }) {
+  const about = run.solved ? `Solved in ${clock(run.seconds)} minutes` : `Not solved: ${run.why}`;
+  return <a href={`#/run/${run.id}`} className={run.solved ? "good" : "bad"} title={about} aria-label={about}>
+    {run.solved ? "Solved" : "Failed"}</a>;
+}
