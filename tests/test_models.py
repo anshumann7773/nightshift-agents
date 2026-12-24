@@ -53,3 +53,17 @@ def test_broken_arguments_of_small_models():
 def test_names_of_models():
     model = connect("local:qwen3.5:9b@http://localhost:8090/v1")
     assert model.name == "qwen3.5:9b" and str(model.client.base_url).startswith("http://localhost:8090")
+
+
+def test_gpt_calls_of_an_answer_that_was_cut_off_do_not_run():
+    call = Thing(id="a", function=Thing(name="restart_service", arguments='{"service": "payments"}'))
+
+    def reply(reason: str, usage=Thing(prompt_tokens=1, completion_tokens=1)):
+        async def create(**_):
+            return Thing(choices=[Thing(message=Thing(content="", tool_calls=[call]), finish_reason=reason)], usage=usage)
+        model = OpenAIModel.__new__(OpenAIModel)
+        model.name, model.options, model.client = "gpt", {}, Thing(chat=Thing(completions=Thing(create=create)))
+        return asyncio.run(model.reply("", [], []))
+    assert len(reply("tool_calls").calls) == 1 and len(reply("stop").calls) == 1  # some servers say stop
+    assert reply("length").calls == [] and "length" in reply("length").text
+    assert reply("tool_calls", usage=None).tokens_in == 0  # some servers don't count

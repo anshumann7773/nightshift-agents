@@ -72,6 +72,7 @@ function LivePage({ faults }: { faults: Record<string, string> }) {
   const [problem, setProblem] = useState("");
   const alarm = !!live.view.samples.at(-1)?.alarms.length;
   const quiet = live.closed || (!live.view.events.length && !alarm);
+  const attempt = (action: Promise<unknown>) => { setProblem(""); action.catch(error => setProblem(error.message)); };
   return <main>
     <Stage view={live.view} onPick={setPicked}>
       {!live.online && <p className="problem">The shop does not answer. It may be restarting.</p>}
@@ -88,8 +89,8 @@ function LivePage({ faults }: { faults: Record<string, string> }) {
           <h2>Break the shop</h2>
           <p>{quiet ? "Each of these really happens to the running shop." : "Wait until this incident is closed."}</p>
           <ul>{Object.entries(faults).map(([name, title]) => <li key={name}>
-            <button disabled={!quiet} onClick={() => { setProblem(""); live.breakShop(name).catch(error => setProblem(error.message)); }}>{title}</button></li>)}</ul>
-          <button className="plain" onClick={() => live.reset()}>Put everything back in order</button>
+            <button disabled={!quiet} onClick={() => attempt(live.breakShop(name))}>{title}</button></li>)}</ul>
+          <button className="plain" onClick={() => attempt(live.reset())}>Put everything back in order</button>
           {problem && <p className="problem">{problem}</p>}
         </section>
       </aside>

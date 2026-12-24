@@ -8,9 +8,10 @@ from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 import psycopg
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import BaseModel
@@ -75,10 +76,15 @@ async def open_incident(app: FastAPI, alarms: list[str]) -> None:
 
 async def forward_events(app: FastAPI) -> None:
     """Postgres tells this process about every new event, whichever worker wrote it."""
-    async with await psycopg.AsyncConnection.connect(settings.DATABASE, autocommit=True) as db:
-        await db.execute("listen events")
-        async for note in db.notifies():
-            app.state.hub.send("incident", {"id": note.payload})
+    while True:
+        try:
+            async with await psycopg.AsyncConnection.connect(settings.DATABASE, autocommit=True) as db:
+                await db.execute("listen events")
+                async for note in db.notifies():
+                    app.state.hub.send("incident", {"id": note.payload})
+        except psycopg.OperationalError as error:
+            print(f"lost the connection to Postgres, trying again: {error}", flush=True)
+        await asyncio.sleep(SECONDS_BETWEEN)
 
 
 @asynccontextmanager
@@ -98,6 +104,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Nightshift", lifespan=lifespan)
 
 
+@app.exception_handler(httpx.HTTPError)
+async def shop_is_down(*_):
+    return JSONResponse({"detail": "the shop does not answer"}, 503)
+
+
 class Answer(BaseModel):
     decision: str | None = None       # approve, reject or change
     reason: str | None = None
@@ -114,7 +125,7 @@ async def samples():
 
 @app.get("/api/faults")
 async def faults():
-    return (await app.state.shop.http.get("/faults")).json()
+    return (await app.state.shop.http.get("/faults")).raise_for_status().json()
 
 
 @app.post("/api/break/{fault}")
@@ -127,7 +138,7 @@ async def break_shop(fault: str):
 
 @app.post("/api/reset")
 async def reset():
-    health = (await app.state.shop.http.post("/reset", timeout=120)).json()
+    health = (await app.state.shop.http.post("/reset", timeout=120)).raise_for_status().json()
     question = await app.state.store.row("select * from questions where answer is null limit 1")
     if question:  # what the team wanted to repair is gone
         text = "I have put the whole shop back in order myself."

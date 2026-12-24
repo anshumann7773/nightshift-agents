@@ -112,11 +112,15 @@ class OpenAIModel(Model):
         answer = await self.client.chat.completions.create(
             model=self.name, messages=self.convert(system, messages), max_completion_tokens=MAX_OUTPUT,
             tools=[{"type": "function", "function": tool} for tool in tools], extra_body=self.options)
-        choice = answer.choices[0].message
+        choice, reason = answer.choices[0].message, answer.choices[0].finish_reason
+        # Calls of an answer that was cut off must not run.
         calls = [{"id": call.id, "name": call.function.name, "arguments": read_arguments(call.function.arguments)}
-                 for call in choice.tool_calls or []]
+                 for call in choice.tool_calls or []] if reason not in ("length", "content_filter") else []
         text = re.sub(r"<think>.*?</think>", "", choice.content or "", flags=re.DOTALL).strip()
-        return Reply(text, calls, answer.usage.prompt_tokens, answer.usage.completion_tokens)
+        if not text and not calls:
+            text = f"(stopped: {reason})"
+        usage = answer.usage  # some servers don't count
+        return Reply(text, calls, usage.prompt_tokens if usage else 0, usage.completion_tokens if usage else 0)
 
 
 def read_arguments(text: str) -> dict:

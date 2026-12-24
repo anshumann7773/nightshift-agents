@@ -44,6 +44,7 @@ class Shop:
         self.finished_repairs: dict[str, dict] = {}
         self.lock = asyncio.Lock()
         self.resetting = False
+        self.crowd: asyncio.TimerHandle | None = None  # sends the crowd of busy_hour home
 
     # Starting and stopping
 
@@ -81,6 +82,14 @@ class Shop:
     async def reset(self) -> None:
         """Bring everything back to a healthy shop and wait until customers are buying."""
         self.resetting = True
+        try:
+            await self.make_healthy()
+        finally:
+            self.resetting = False
+
+    async def make_healthy(self) -> None:
+        if self.crowd:
+            self.crowd.cancel()  # it would change the new shop
         await self.stop_all()
         await create_database()
         await self.redis.config_set("maxmemory", 0)
@@ -106,7 +115,6 @@ class Shop:
         await self.start("customers")
         await asyncio.sleep(9)
         self.usual = self.telemetry.numbers("customers", 6)
-        self.resetting = False
 
     # Changes, all of them recorded
 

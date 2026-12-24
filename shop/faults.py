@@ -94,7 +94,9 @@ async def broken_receipt(shop) -> None:
 
 async def busy_hour(shop) -> None:
     shop.set_outside(orders_per_second=30)
-    asyncio.get_running_loop().call_later(75, lambda: shop.set_outside(orders_per_second=12))
+    if shop.crowd:
+        shop.crowd.cancel()
+    shop.crowd = asyncio.get_running_loop().call_later(75, lambda: shop.set_outside(orders_per_second=12))
 
 
 async def rule_and_receipt(shop) -> None:
