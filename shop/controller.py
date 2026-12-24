@@ -265,5 +265,5 @@ async def symptoms():
     for service in ("payments", "notifier", "banks"):
         for group in shop.telemetry.patterns(service, 60, only_errors=True)[:3]:
             text = re.sub(r"\(customer note.*", "", group["example"])
-            lines.append(f"{service}: {re.sub(r'[0-9.]+', '#', text)}")
+            lines.append(f"{service}: {re.sub(r'[0-9.]+', '#', text).strip()}")
     return {"text": "\n".join(dict.fromkeys(lines))}

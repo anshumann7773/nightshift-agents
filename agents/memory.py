@@ -13,7 +13,21 @@ from psycopg.types.json import Jsonb
 from agents.settings import MEMORY_FOLDER
 from agents.store import Store
 
-SIMILAR = 0.45  # cosine distance; larger means less alike
+ALIKE = 0.75  # from 0 to 1
+
+
+def traits(symptoms: str) -> str:
+    """What sets this trouble apart: its error lines. "Orders fail" is true for most incidents, so alarms count only
+    where there are no errors."""
+    lines = symptoms.splitlines()
+    return "\n".join([line for line in lines if line.startswith(("payments:", "notifier:", "banks:"))] or lines)
+
+
+def alike(one: str, other: str, distance: float) -> float:
+    """Half the closeness of the vectors, half the share of equal lines. "This key was replaced" and "service
+    unavailable" come from the same bank and have close vectors, but need different repairs."""
+    a, b = set(traits(one).splitlines()), set(traits(other).splitlines())
+    return (1 - distance + len(a & b) / max(1, len(a | b))) / 2
 
 
 class Memory:
@@ -29,18 +43,19 @@ class Memory:
         await self.store.rows(
             "insert into memories (id, kind, symptoms, text, data) values (%s, %s, %s, %s, %s) on conflict do nothing",
             memory_id, kind, symptoms, text, Jsonb(data or {}))
-        await asyncio.to_thread(self.index.upsert, ids=[memory_id], documents=[symptoms], metadatas=[{"kind": kind}])
+        await asyncio.to_thread(self.index.upsert, ids=[memory_id], documents=[traits(symptoms)],
+                                metadatas=[{"kind": kind}])
         return memory_id
 
     async def recall(self, symptoms: str, count: int = 3) -> list[dict]:
-        """Similar memories, best first. One that has misled the team more often than helped is left out."""
-        found = await asyncio.to_thread(self.index.query, query_texts=[symptoms], n_results=count * 2)
+        """Similar memories, best first. One that keeps misleading the team is left out."""
+        found = await asyncio.to_thread(self.index.query, query_texts=[traits(symptoms)], n_results=count * 5)
         memories = []
         for memory_id, distance in zip(found["ids"][0], found["distances"][0]):
             row = await self.store.row("select * from memories where id = %s", memory_id)
-            if row and distance < SIMILAR and row["failed"] <= row["worked"]:
-                memories.append({**row, "distance": round(distance, 3)})
-        return memories[:count]
+            if row and row["failed"] <= row["worked"] + 1 and alike(symptoms, row["symptoms"], distance) > ALIKE:
+                memories.append({**row, "alike": alike(symptoms, row["symptoms"], distance)})
+        return sorted(memories, key=lambda memory: -memory["alike"])[:count]
 
     async def rate(self, memory_id: str, incident_id: str, worked: bool) -> None:
         """Count if the memory helped. Every incident counts once, also when the step is repeated after a crash."""

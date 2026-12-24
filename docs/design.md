@@ -55,9 +55,13 @@ model was paid for twice, and that nothing is missing from the memory.
 A memory is written when an incident is closed, and only from what was measured: the cause, the repairs in their order,
 and that the alarms stopped. When a person rejects a repair, the reason is kept too.
 
-A new incident is compared with old ones by its symptoms (alarms and errors, without numbers and ids), with vectors in
-Chroma. A memory that misled the team more often than it helped is no longer used. The lead is told to check a memory
-before it uses it, because the same symptom can have another cause.
+A new incident is compared with old ones by its errors, without numbers and ids. Half of the score comes from vectors in
+Chroma, half from equal lines. Vectors alone were not enough: "service unavailable" and "this key was replaced" from the
+same bank look alike to them, but need different repairs. `tests/test_memory.py` checks this with errors from the real
+shop.
+
+A memory that misled the team twice more than it helped is no longer used. The lead is told to check a memory before it
+uses it, because the same symptom can have another cause.
 
 ## Limits
 
