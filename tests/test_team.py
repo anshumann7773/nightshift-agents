@@ -112,6 +112,9 @@ def run(tmp_path):
                         continue
                     if status == "closed":
                         break
+                    if status != "waiting":  # Postgres needs a moment to free the lock of a dead worker
+                        await asyncio.sleep(0.05)
+                        continue
                     question = await store.row("select * from questions where answer is null and incident_id = %s",
                                                incident_id)
                     answer = waiting.pop(0)
