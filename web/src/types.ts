@@ -29,7 +29,8 @@ export interface View {
   events: Event[];
   samples: Sample[];
   start: number;
-  end: number;  // the right edge of the chart
+  alarm: number;  // all clocks count from here
+  end: number;    // the right edge of the chart
   now: number;
   question: Question | null;
 }

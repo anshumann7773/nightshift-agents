@@ -115,8 +115,8 @@ export function Score({ view, onSeek, onPick }: {
   const step = [15, 30, 60, 120, 300, 600].find(seconds => span / seconds <= (width < 560 ? 4 : 9)) ?? 1200;
 
   const ticks: { seconds: number; place: number }[] = [];
-  for (let seconds = 0; seconds <= view.end - view.start; seconds += step) {
-    const place = x(view.start + seconds);
+  for (let seconds = 0; seconds <= view.end - view.alarm; seconds += step) {
+    const place = x(view.alarm + seconds);
     if (!ticks.length || place - ticks.at(-1)!.place > step / span * inner * 0.95) ticks.push({ seconds, place });
   }
 

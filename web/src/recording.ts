@@ -74,6 +74,7 @@ export function useRecording(id: string | null): Player {
   const events = file ? file.events.filter(event => event.time <= now) : [];
   const view: View | null = file && {
     events, samples: file.samples.filter(sample => sample.time <= now), start: file.start, end, now,
+    alarm: file.events[0]?.time ?? file.start,
     question: openQuestion(events),
   };
 

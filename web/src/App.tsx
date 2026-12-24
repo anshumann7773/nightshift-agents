@@ -36,7 +36,7 @@ export function App() {
   }, []);
 
   if (live === null) return null;
-  const tab = (name: string, title: string) => <a href={`#/${name}`} aria-current={page === name ? "page" : undefined}>{title}</a>;
+  const tab = (name: string, title: string) => <a href={`#/${name}`} aria-current={page === name || (page === "run" && name === (live ? "results" : "")) ? "page" : undefined}>{title}</a>;
   return <>
     <header className="top">
       <a className="logo" href="#/">Nightshift</a>
@@ -113,7 +113,7 @@ function Replay({ index, id }: { index: Index | null; id?: string }) {
           {player.ended ? "Play again" : player.playing ? "Pause" : "Play"}</button>
         <div role="group" aria-label="Speed">{[1, 8, 30].map(speed =>
           <button key={speed} aria-pressed={player.speed === speed} onClick={() => player.setSpeed(speed)}>{speed}×</button>)}</div>
-        <span>{clock(view.now - view.start)} of {clock(view.end - view.start)}</span>
+        <span>{view.now < view.alarm ? "The alarm starts to ring" : `${clock(view.now - view.alarm)} after the alarm`}</span>
         <span className="note">A recording of a real run with {run.model}, an open model on one GPU.</span>
       </div>
     </Stage> : <section className="stage loading" />}

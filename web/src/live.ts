@@ -59,7 +59,8 @@ export function useLive(active: boolean) {
   const start = events.length ? first - 20 : now - 120;
   const end = closed ? closed.time + 15 : now;
   const view: View = {
-    events, start, end: Math.max(end, start + 120), now: closed ? Math.min(now, end) : now, question,
+    events, start, alarm: events.length ? first : start,
+    end: Math.max(end, start + 120), now: closed ? Math.min(now, end) : now, question,
     samples: samples.filter(sample => sample.time >= start && sample.time <= end),
   };
   return {
