@@ -1,3 +1,69 @@
 # Nightshift
 
-AI agents on call for a payments system. Work in progress.
+A team of AI agents on call for a small payments system. The system is real, it really breaks, and the agents repair it.
+Risky repairs wait for your yes.
+
+![One incident: the orders on top, and below them who worked when](docs/nightshift.png)
+
+**[Play a recorded incident](https://anshumann7773.github.io/nightshift-agents/)**, no setup needed.
+
+## What happens
+
+1. You break the shop: a bad release, a lost database index, a full Redis, a bank that is down. There are 14 faults.
+2. The alarm rings and the team starts. The lead gives tasks to specialists, which read logs, code changes, the database
+   and the queue at the same time.
+3. The lead plans a repair. Code, not a prompt, decides if the team may do it alone, has to ask you, or never may.
+4. You approve, change or reject it. If you say no, the team looks for another way and remembers why.
+5. The repair runs exactly once, even if the process is killed in the middle. Then the shop is measured again.
+6. What helped is remembered for the next time.
+
+## Does it work?
+
+The measurements are still running. The numbers follow.
+
+## Run it
+
+You need Docker and a key from Anthropic or OpenAI:
+
+```sh
+export ANTHROPIC_API_KEY=...
+docker compose up --build      # then open http://localhost:8000
+```
+
+With an open model on your own computer you need no key. This is the one from the table above, on
+[llama.cpp](https://github.com/ggml-org/llama.cpp):
+
+```sh
+llama-server -hf unsloth/Qwen3.5-9B-GGUF:UD-Q4_K_XL --jinja -c 65536 -np 2 --reasoning-budget 0 --port 8090
+NIGHTSHIFT_LEAD_MODEL=local:qwen3.5-9b@http://host.docker.internal:8090/v1 docker compose up --build
+```
+
+Other models: `anthropic:claude-haiku-5-5`, `openai:<name>`. The specialists can use a cheaper one with
+`NIGHTSHIFT_SPECIALIST_MODEL`.
+
+## How it is built
+
+| Part | With |
+| --- | --- |
+| Agents, saved after every step | LangGraph, Postgres |
+| Background work, retries, dead workers | Celery, Redis |
+| Memory | Chroma, Postgres |
+| Live website | React, TypeScript, FastAPI |
+| Models | Claude, OpenAI, or any open model |
+
+- `agents/`: the team ([team.py](agents/team.py)), the rules ([policy.py](agents/policy.py)), memory, worker and web server
+- `shop/`: the payments system, its faults, and the tools the agents get
+- `web/`: the website
+- `evaluate.py`: the measurements
+
+[How it works, and why](docs/design.md) explains the decisions.
+
+## Tests
+
+```sh
+pip install -r requirements.txt
+docker run -d -p 5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
+pytest -n 3                    # also needs redis-server
+```
+
+They break the shop in every way and repair it, and they kill the team in the middle of an incident.

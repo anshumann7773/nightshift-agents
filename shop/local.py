@@ -61,6 +61,9 @@ class LocalShop:
         if reset:
             self.post("/reset")
         self.post(f"/break/{fault}")
-        self.wait_until(lambda: self.get("/health")["alarms"], 45)
-        time.sleep(12)
-        return self.get("/health")["alarms"]
+        end, alarms = time.time() + 60, []
+        while not alarms and time.time() < end:  # the restart alone can ring an alarm for a moment
+            self.wait_until(lambda: self.get("/health")["alarms"], 45)
+            time.sleep(12)
+            alarms = self.get("/health")["alarms"]
+        return alarms
