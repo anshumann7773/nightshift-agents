@@ -39,7 +39,7 @@ NIGHTSHIFT_LEAD_MODEL=local:qwen3.5-9b@http://host.docker.internal:8090/v1 docke
 ```
 
 Other models: `anthropic:claude-haiku-5-5`, `openai:<name>`. The specialists can use a cheaper one with
-`NIGHTSHIFT_SPECIALIST_MODEL`.
+`NIGHTSHIFT_SPECIALIST_MODEL`. With `NIGHTSHIFT_TEAM=single`, one agent does everything itself.
 
 ## How it is built
 

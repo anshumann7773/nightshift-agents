@@ -69,7 +69,7 @@ async def open_incident(app: FastAPI, alarms: list[str]) -> None:
         return
     incident_id = uuid.uuid4().hex[:8]
     models = {"lead": settings.LEAD_MODEL.split("@")[0], "specialists": settings.SPECIALIST_MODEL.split("@")[0]}
-    await store.open_incident(incident_id, alarms, "team", models)
+    await store.open_incident(incident_id, alarms, settings.TEAM, models)
     work_on.delay(incident_id)
 
 

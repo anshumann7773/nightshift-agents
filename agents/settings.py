@@ -11,6 +11,7 @@ MEMORY_FOLDER = Path(os.environ.get("NIGHTSHIFT_MEMORY", "run/memory"))
 # provider:model, and for a server of your own provider:model@address
 LEAD_MODEL = os.environ.get("NIGHTSHIFT_LEAD_MODEL", "anthropic:claude-opus-5-6")
 SPECIALIST_MODEL = os.environ.get("NIGHTSHIFT_SPECIALIST_MODEL", LEAD_MODEL)
+TEAM = os.environ.get("NIGHTSHIFT_TEAM", "team")  # or "single": one agent that uses all tools itself
 
 MAX_LEAD_TURNS = 14
 MAX_SPECIALIST_TURNS = 6
