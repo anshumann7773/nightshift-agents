@@ -14,7 +14,7 @@ from agents.team import Team
 from agents.work import advance
 
 SERVER = os.environ.get("SHOP_POSTGRES", "postgresql://postgres@localhost:5433")
-URL = f"{SERVER}/nightshift_test"
+URL = f"{SERVER}/nightshift_test_{os.environ.get('PYTEST_XDIST_WORKER', 'gw0')}"  # each test process has its own
 
 LOOK = ("delegate", {"specialist": "changes", "task": "What changed?"})
 ROLLBACK = ("rollback_service", {"service": "payments", "version": 41})

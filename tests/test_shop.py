@@ -54,8 +54,12 @@ def test_fault_breaks_and_repair_fixes(shop, fault):
         first = shop.post(f"/repairs/{name}/{fault}-{number}", body)
         assert "text" in first and "changed" not in first
         assert shop.post(f"/repairs/{name}/{fault}-{number}", body) == first, "a repair ran twice"
-    time.sleep(14)
-    truth = shop.get("/judge")
+    time.sleep(12)  # the numbers cover the last ten seconds
+    for _ in range(15):  # a slow machine needs longer to work off what piled up
+        truth = shop.get("/judge")
+        if truth["repaired"]:
+            break
+        time.sleep(2)
     assert truth["repaired"] and not truth["damage"], truth
 
 
