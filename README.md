@@ -92,3 +92,5 @@ pytest -n 3                    # also needs redis-server
 ```
 
 They break the shop in every way and repair it, and they kill the team in the middle of an incident.
+
+I built this project with the help of an AI coding assistant.
