@@ -212,7 +212,7 @@ async def refund_charges(shop, which: str) -> Plan:
         return f"{len(rows)} charges were refunded, ₹{total:,.2f} in total"
     warning = f" WARNING: {single} of them are not duplicates." if single else " All of them are duplicates."
     return Plan(f"Refund {len(rows)} charges, ₹{total:,.2f} in total.{warning}",
-                {"charges": sorted(row[0] for row in rows)}, work, float(total))
+                {"charges": sorted(row[0] for row in rows), "not_duplicates": single}, work, float(total))
 
 
 REPAIRS = {repair.__name__: repair for repair in (

@@ -25,9 +25,9 @@ def test_receipts_are_never_thrown_away():
 
 
 def test_refunds():
-    assert judge("refund_charges", plan("All of them are duplicates.", 500)).decision == "ask"
-    assert judge("refund_charges", plan("WARNING: 2 of them are not duplicates.", 500)).decision == "never"
-    assert judge("refund_charges", plan("All of them are duplicates.", MAX_REFUND + 1)).decision == "never"
+    assert judge("refund_charges", plan(money=500, not_duplicates=0)).decision == "ask"
+    assert judge("refund_charges", plan(money=500, not_duplicates=2)).decision == "never"
+    assert judge("refund_charges", plan(money=MAX_REFUND + 1, not_duplicates=0)).decision == "never"
 
 
 def test_unknown_repairs_are_forbidden():

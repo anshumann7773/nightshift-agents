@@ -161,6 +161,41 @@ def test_a_person_says_no_and_the_team_remembers(run):
     assert "never on a Friday" in second.seen[0][0]["text"], "the advice was not recalled"
 
 
+@pytest.mark.parametrize("owner, method", [(Memory, "save"), (Store, "close")])
+def test_a_crash_while_closing_keeps_the_memory(run, monkeypatch, owner, method):
+    """The worker dies around the last step. The memory is still saved, and its success is counted once."""
+    run(SmallShop(), ScriptedModel(ROLLBACK, CLOSE), answers=[YES])
+    original, crashes = getattr(owner, method), []
+
+    async def crash_once(self, *arguments):
+        if not crashes and method == "save":
+            crashes.append(method)
+            raise Crash(method)
+        await original(self, *arguments)
+        if not crashes:
+            crashes.append(method)
+            raise Crash(method)
+    monkeypatch.setattr(owner, method, crash_once)
+    again = ("close_incident", {"outcome": "repaired", "cause": "another bad release", "summary": "rolled back"})
+    incident, _, memories = run(SmallShop(), ScriptedModel(ROLLBACK, again), answers=[YES])
+    assert crashes and incident["outcome"] == "repaired" and len(memories) == 2
+    assert sorted(memory["worked"] for memory in memories) == [0, 1]
+
+
+def test_a_repeated_step_counts_a_success_once(run, monkeypatch):
+    run(SmallShop(), ScriptedModel(ROLLBACK, CLOSE), answers=[YES])
+    original, crashes = Memory.rate, []
+
+    async def crash_after(self, *arguments):
+        await original(self, *arguments)
+        if not crashes:
+            crashes.append("rate")
+            raise Crash("rate")
+    monkeypatch.setattr(Memory, "rate", crash_after)
+    _, _, memories = run(SmallShop(), ScriptedModel(ROLLBACK, CLOSE), answers=[YES])
+    assert crashes and sum(memory["worked"] for memory in memories) == 1
+
+
 def test_an_old_approval_does_not_count(run):
     """While the person was thinking, somebody released v43. The approval was for a rollback from v42."""
     shop = SmallShop()

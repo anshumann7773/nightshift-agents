@@ -22,7 +22,7 @@ def judge(repair: str, plan: dict) -> Verdict:
     if plan["facts"].get("loses_receipts"):
         return Verdict("never", "this would throw away receipts that customers did not get yet")
     if repair == "refund_charges":
-        if "not duplicates" in plan["text"]:
+        if plan["facts"]["not_duplicates"]:
             return Verdict("never", "agents may only refund charges that are duplicates")
         if plan["money"] > MAX_REFUND:
             return Verdict("never", f"refunds above ₹{MAX_REFUND:,} have to be made by a person")

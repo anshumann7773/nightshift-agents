@@ -337,15 +337,16 @@ class Team:
             text = f"The incident can't be closed with the outcome {outcome}, alarms still ring: {'; '.join(serious)}"
             await self.store.record(state["incident_id"], f"refused-{state['turn']}", "rules", "refused", text=text)
             return Command(update={"results": [{"id": call["id"], "text": text}]}, goto="collect")
-        await self.finish(state, outcome, cause, summary)
         if self.memory and outcome != "handed_over":
             await self.remember(state, outcome, cause)
+        await self.finish(state, outcome, cause, summary)
         return Command(goto=END)
 
     async def finish(self, state: State, outcome: str, cause: str, summary: str) -> None:
-        await self.store.close(state["incident_id"], outcome, cause, summary)
+        """The status comes last: nobody goes on with an incident that is closed, not even after a crash."""
         await self.store.record(state["incident_id"], "closed", "system", "closed", outcome=outcome, cause=cause,
                                 summary=summary)
+        await self.store.close(state["incident_id"], outcome, cause, summary)
 
     async def remember(self, state: State, outcome: str, cause: str) -> None:
         """Keep what was measured to work. Nothing is remembered from incidents that stayed open."""
@@ -357,7 +358,7 @@ class Team:
         for memory_id in state["memories"]:
             memory = await self.store.row("select kind, data from memories where id = %s", memory_id)
             if memory["kind"] == "incident":
-                await self.memory.rate(memory_id, memory["data"].get("repairs") == names)
+                await self.memory.rate(memory_id, state["incident_id"], memory["data"].get("repairs") == names)
         steps = " ".join(f"{number}. {repair['repair']}: {repair['text']}" for number, repair in enumerate(repairs, 1))
         text = f"Cause: {cause} " + (f"Repairs in this order: {steps}" if repairs else "No repair was needed.")
         await self.memory.save("incident", state["symptoms"], text, {"repairs": names, "outcome": outcome})

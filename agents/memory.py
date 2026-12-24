@@ -42,6 +42,8 @@ class Memory:
                 memories.append({**row, "distance": round(distance, 3)})
         return memories[:count]
 
-    async def rate(self, memory_id: str, worked: bool) -> None:
+    async def rate(self, memory_id: str, incident_id: str, worked: bool) -> None:
+        """Count if the memory helped. Every incident counts once, also when the step is repeated after a crash."""
         column = "worked" if worked else "failed"
-        await self.store.rows(f"update memories set {column} = {column} + 1, used_at = now() where id = %s", memory_id)
+        await self.store.rows(f"update memories set {column} = {column} + 1, used_in = array_append(used_in, %s), used_at = now()"
+                              " where id = %s and not used_in @> array[%s]", incident_id, memory_id, incident_id)

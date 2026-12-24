@@ -51,6 +51,7 @@ create table if not exists memories (
     data jsonb not null default '{}',
     worked int not null default 0,
     failed int not null default 0,
+    used_in text[] not null default '{}',        -- the incidents that are counted in worked and failed
     created_at timestamptz not null default now(),
     used_at timestamptz
 );
