@@ -29,6 +29,8 @@ model that runs on one small GPU.
 | One agent with all tools | 35 of 42 | 1:33 min | 22k |
 | Team that has seen each fault before | 26 of 28 | 2:46 min | 21k |
 
+![Every fault and every run, solved or failed](docs/results.png)
+
 What the runs show:
 
 - **More agents are not better here.** One agent solves as many incidents as the team, in half the time. But when it
